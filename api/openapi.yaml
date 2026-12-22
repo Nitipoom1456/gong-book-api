@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Gong Book API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     The contract between the Gong Book app and its server.
 
@@ -15,6 +15,8 @@ security:
   - bearerAuth: []
 tags:
   - name: system
+  - name: auth
+  - name: account
 paths:
   /healthz:
     get:
@@ -49,6 +51,94 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Version"
+  /v1/auth/apple:
+    post:
+      operationId: signInWithApple
+      tags: [auth]
+      summary: Sign in with Apple, creating the account the first time.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppleSignIn"
+      responses:
+        "200":
+          $ref: "#/components/responses/Session"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/auth/google:
+    post:
+      operationId: signInWithGoogle
+      tags: [auth]
+      summary: Sign in with Google, creating the account the first time.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleSignIn"
+      responses:
+        "200":
+          $ref: "#/components/responses/Session"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/auth/refresh:
+    post:
+      operationId: refreshSession
+      tags: [auth]
+      summary: Swap a refresh token for a new pair.
+      description: |
+        Every call returns a new refresh token, and the one sent stops working once the new one has been used.
+        If the answer gets lost, send the same token again. Never send two refreshes at the same time:
+        using a token that a later answer replaced looks like theft and ends the session.
+        A 401 means the session is over and the person has to sign in again.
+      security: []
+      requestBody:
+        $ref: "#/components/requestBodies/RefreshToken"
+      responses:
+        "200":
+          $ref: "#/components/responses/Session"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/auth/logout:
+    post:
+      operationId: signOut
+      tags: [auth]
+      summary: End the session on this device. Also answers 204 when it is already over.
+      security: []
+      requestBody:
+        $ref: "#/components/requestBodies/RefreshToken"
+      responses:
+        "204":
+          description: The session is over.
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/me:
+    get:
+      operationId: getMe
+      tags: [account]
+      summary: The signed-in user.
+      responses:
+        "200":
+          description: The signed-in user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteMe
+      tags: [account]
+      summary: Delete the account and everything it owns, for good.
+      responses:
+        "204":
+          description: The account is gone.
+        default:
+          $ref: "#/components/responses/Problem"
 components:
   securitySchemes:
     bearerAuth:
@@ -73,6 +163,17 @@ components:
         minimum: 1
         maximum: 1000
         default: 200
+  requestBodies:
+    RefreshToken:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [refreshToken]
+            properties:
+              refreshToken:
+                type: string
   responses:
     Status:
       description: The check passed.
@@ -80,6 +181,12 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Status"
+    Session:
+      description: Signed in.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Session"
     Problem:
       description: The request failed.
       content:
@@ -103,6 +210,50 @@ components:
           examples: [v0.1.0]
         commit:
           type: string
+    AppleSignIn:
+      type: object
+      required: [idToken, authorizationCode, nonce]
+      properties:
+        idToken:
+          type: string
+        authorizationCode:
+          type: string
+          description: Works once, for five minutes. The server needs it to revoke the sign-in when the account is deleted.
+        nonce:
+          type: [string, "null"]
+          description: The random text whose SHA-256, in lowercase hex, was given to Apple as the nonce.
+    GoogleSignIn:
+      type: object
+      required: [idToken, nonce]
+      properties:
+        idToken:
+          type: string
+        nonce:
+          type: [string, "null"]
+          description: The random text whose SHA-256, in lowercase hex, was given to Google as the nonce.
+    Session:
+      type: object
+      required: [accessToken, expiresIn, refreshToken, user]
+      properties:
+        accessToken:
+          type: string
+        expiresIn:
+          type: integer
+          description: Seconds until the access token stops working.
+        refreshToken:
+          type: string
+        user:
+          $ref: "#/components/schemas/User"
+    User:
+      type: object
+      required: [id, provider]
+      properties:
+        id:
+          type: string
+          format: uuid
+        provider:
+          type: string
+          enum: [apple, google]
     Problem:
       type: object
       required: [type, title, status, detail, requestId]

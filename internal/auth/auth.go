@@ -19,12 +19,6 @@ type Authenticator interface {
 	Authenticate(ctx context.Context, token string) (userID uuid.UUID, err error)
 }
 
-type RejectAll struct{}
-
-func (RejectAll) Authenticate(context.Context, string) (uuid.UUID, error) {
-	return uuid.Nil, ErrInvalidToken
-}
-
 type userIDKey struct{}
 
 func UserID(ctx context.Context) (uuid.UUID, bool) {

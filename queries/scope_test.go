@@ -4,16 +4,19 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
 
 var (
 	queryName      = regexp.MustCompile(`(?m)^-- name: (\w+).*$`)
-	scopedRead     = regexp.MustCompile(`\bWHERE\b[^;]*\buser_id = @user_id\b`)
+	scopedRead     = regexp.MustCompile(`\bWHERE\b[^;]*\buser_id = @user_id\b|\bFROM users WHERE id = @user_id\b`)
 	scopedInsert   = regexp.MustCompile(`^INSERT INTO \w+ (?:AS \w+ )?\([^)]*\buser_id\b[^)]*\)[^;]*@user_id\b`)
 	conflictTarget = regexp.MustCompile(`\bON CONFLICT\b\s*(\([^)]*\))?`)
 )
+
+var worksBeforeTheUserIsKnown = []string{"FindOrCreateUser", "RotateSession", "EndSession"}
 
 func scoped(statement string) bool {
 	if strings.HasPrefix(statement, "INSERT") {
@@ -40,7 +43,7 @@ func TestEveryQueryIsScopedToOneUser(t *testing.T) {
 			t.Errorf("%s has no named queries", file)
 		}
 		for i, statement := range statements {
-			if !scoped(strings.TrimSpace(statement)) {
+			if !scoped(strings.TrimSpace(statement)) && !slices.Contains(worksBeforeTheUserIsKnown, names[i][1]) {
 				t.Errorf("%s: %s is not scoped to @user_id", file, names[i][1])
 			}
 		}
@@ -52,6 +55,8 @@ func TestScopedCatchesUnscopedQueries(t *testing.T) {
 		"SELECT * FROM books WHERE user_id = @user_id AND id = @id;":                                        true,
 		"SELECT * FROM books WHERE id = @id;":                                                               false,
 		"SELECT user_id FROM books;":                                                                        false,
+		"SELECT * FROM users WHERE id = @user_id;":                                                          true,
+		"SELECT * FROM books WHERE id = @user_id;":                                                          false,
 		"DELETE FROM books WHERE id = @id;":                                                                 false,
 		"UPDATE books SET title = @title WHERE user_id = @user_id;":                                         true,
 		"UPDATE books SET user_id = @user_id WHERE id = @id;":                                               false,

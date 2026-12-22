@@ -10,7 +10,7 @@ The server for the Gong Book app. Tickets are in the Linear project **Gong Book*
 - Paths start with `/v1`. Fields are camelCase. An empty field is `null`, never left out, so every property is listed in `required` and a nullable one is typed `[x, "null"]`.
 - Times are RFC 3339, UTC, milliseconds. The columns are `timestamptz(3)`.
 - Every error is `application/problem+json`: use `httpx.Abort`. Give it a type such as `entitlements/required` when the app must act on it, otherwise `httpx.TypeBlank`.
-- `/dev` routes stay out of the contract.
+- `/dev` routes and Apple's callback stay out of the contract: the app never calls them.
 
 ## Guards
 
@@ -19,10 +19,17 @@ The server for the Gong Book app. Tickets are in the Linear project **Gong Book*
 - Everything under `/v1/` needs a bearer token, except `/v1/auth/`, which is rate-limited by IP instead.
 - `/v1/sync/` and `/v1/uploads/` also need the lifetime entitlement. That check reads only the `entitlements` table.
 
+## Accounts
+
+- A user is a provider and its `sub`. Never match on email, and never store one: Apple may hide it.
+- A session is one row per device holding hashes of its current and previous refresh token. The previous one still works until the current one is used, because a phone can lose the answer. Any other token for that session ends it.
+- Deleting an account deletes the `users` row, and every table with a `user_id` follows through `ON DELETE CASCADE`. Add a new one to `ownedTables` in `migrate_test.go`. Files in object storage do not follow: the card that stores them deletes them in `internal/account`.
+- Tests never call Apple or Google. `accounts_test.go` has a stand-in for both.
+
 ## Data
 
 - A synced row's key is `(user_id, id)`, never `id` alone: every user has piles called `main` and `wishlist`. Ids are text made on the device.
-- Every query filters on `@user_id`, and an upsert names `(user_id, id)` as its conflict target. `queries/scope_test.go` fails otherwise.
+- Every query filters on `@user_id`, and an upsert names `(user_id, id)` as its conflict target. `queries/scope_test.go` fails otherwise. Its short list of exceptions is for sign-in, where the user is not known yet.
 - Every write to a synced row sets `server_version = nextval('server_version_seq')` again.
 - No foreign keys between synced tables: rows arrive in any order. Only `user_id` references `users`, with `ON DELETE CASCADE`.
 - `status_events` and `explore_swipes` are append-only.

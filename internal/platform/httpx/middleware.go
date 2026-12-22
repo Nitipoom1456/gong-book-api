@@ -55,3 +55,13 @@ func Recover(logger *slog.Logger) gin.HandlerFunc {
 		Abort(c, http.StatusInternalServerError, TypeBlank, "")
 	})
 }
+
+func LimitBody(bytes int64) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, bytes)
+	}
+}
+
+func NoStore(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+}

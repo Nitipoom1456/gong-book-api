@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -22,7 +23,10 @@ import (
 	"github.com/Nitipoom1456/gong-book-api/internal/platform/log"
 )
 
-const devToken = "dev-secret"
+const (
+	devToken  = "dev-secret"
+	jwtSecret = "a-secret-that-is-only-used-in-tests"
+)
 
 type fakeAuthenticator map[string]uuid.UUID
 
@@ -36,14 +40,23 @@ func (f fakeAuthenticator) Authenticate(_ context.Context, token string) (uuid.U
 	return uuid.Nil, auth.ErrInvalidToken
 }
 
+func TestMain(m *testing.M) {
+	gin.SetMode(gin.TestMode)
+	os.Exit(m.Run())
+}
+
 func newEngine(t *testing.T, pool *pgxpool.Pool, authenticator auth.Authenticator, environment config.Environment) *gin.Engine {
 	t.Helper()
-	gin.SetMode(gin.TestMode)
+	accessTokens, err := auth.NewAccessTokens(jwtSecret)
+	if err != nil {
+		t.Fatal(err)
+	}
 	engine, err := New(Dependencies{
-		Config:        config.Config{Environment: environment, DevToken: devToken},
+		Config:        config.Config{Environment: environment, DevToken: devToken, AndroidPackage: "com.example.gong"},
 		Logger:        log.New(io.Discard),
 		Pool:          pool,
 		Authenticator: authenticator,
+		Sessions:      auth.NewSessions(pool, accessTokens, nil, nil),
 		Version:       api.Version{Version: "v1.2.3", Commit: "abc"},
 	})
 	if err != nil {
@@ -53,7 +66,7 @@ func newEngine(t *testing.T, pool *pgxpool.Pool, authenticator auth.Authenticato
 		id, _ := auth.UserID(c)
 		c.String(http.StatusOK, id.String())
 	}
-	engine.GET("/v1/me", whoAmI)
+	engine.GET("/v1/test", whoAmI)
 	engine.GET("/v1/auth/test", whoAmI)
 	engine.GET("/v1/sync/test", whoAmI)
 	engine.GET("/v1/uploads/test", whoAmI)
@@ -106,7 +119,7 @@ func expectProblem(t *testing.T, response *httptest.ResponseRecorder, status int
 }
 
 func TestSystemRoutesWithoutADatabase(t *testing.T) {
-	engine := newEngine(t, unreachable(t), auth.RejectAll{}, config.Production)
+	engine := newEngine(t, unreachable(t), fakeAuthenticator{}, config.Production)
 
 	for path, want := range map[string]string{
 		"/healthz": `{"status":"ok"}`,
@@ -131,11 +144,11 @@ func TestEveryFailureIsAProblem(t *testing.T) {
 		{http.MethodGet, "/v1/nowhere", "", http.StatusNotFound},
 		{http.MethodPost, "/healthz", "", http.StatusMethodNotAllowed},
 		{http.MethodGet, "/panic", "", http.StatusInternalServerError},
-		{http.MethodGet, "/v1/me", "", http.StatusUnauthorized},
-		{http.MethodGet, "/v1/me", "Basic good", http.StatusUnauthorized},
-		{http.MethodGet, "/v1/me", "Bearer ", http.StatusUnauthorized},
-		{http.MethodGet, "/v1/me", "Bearer bad", http.StatusUnauthorized},
-		{http.MethodGet, "/v1/me", "Bearer broken", http.StatusInternalServerError},
+		{http.MethodGet, "/v1/test", "", http.StatusUnauthorized},
+		{http.MethodGet, "/v1/test", "Basic good", http.StatusUnauthorized},
+		{http.MethodGet, "/v1/test", "Bearer ", http.StatusUnauthorized},
+		{http.MethodGet, "/v1/test", "Bearer bad", http.StatusUnauthorized},
+		{http.MethodGet, "/v1/test", "Bearer broken", http.StatusInternalServerError},
 		{http.MethodGet, "/v1/sync/test", "", http.StatusUnauthorized},
 		{http.MethodGet, "/v1/sync/test", "Bearer good", http.StatusInternalServerError},
 	} {
@@ -145,13 +158,8 @@ func TestEveryFailureIsAProblem(t *testing.T) {
 	}
 }
 
-func TestRejectAllLetsNobodyIn(t *testing.T) {
-	engine := newEngine(t, unreachable(t), auth.RejectAll{}, config.Production)
-	expectProblem(t, send(t, engine, http.MethodGet, "/v1/me", "Authorization", "Bearer good"), http.StatusUnauthorized, "about:blank")
-}
-
 func TestRequestID(t *testing.T) {
-	engine := newEngine(t, unreachable(t), auth.RejectAll{}, config.Production)
+	engine := newEngine(t, unreachable(t), fakeAuthenticator{}, config.Production)
 
 	if got := send(t, engine, http.MethodGet, "/healthz", "X-Request-ID", "from-the-app_1").Header().Get("X-Request-ID"); got != "from-the-app_1" {
 		t.Errorf("a valid id became %q", got)
@@ -178,12 +186,13 @@ func TestOnlyAuthRoutesAreRateLimited(t *testing.T) {
 	if blocked.Header().Get("Retry-After") == "" {
 		t.Error("no Retry-After header")
 	}
-	if got := send(t, engine, http.MethodGet, "/v1/me", "Authorization", "Bearer good").Code; got != http.StatusOK {
-		t.Errorf("/v1/me = %d after auth was blocked", got)
+	if got := send(t, engine, http.MethodGet, "/v1/test", "Authorization", "Bearer good").Code; got != http.StatusOK {
+		t.Errorf("/v1/test = %d after auth was blocked", got)
 	}
 }
 
 func TestPaidRoutesFollowTheEntitlement(t *testing.T) {
+	t.Parallel()
 	pool := dbtest.New(t)
 	user, other := dbtest.NewUser(t.Context(), t, pool), dbtest.NewUser(t.Context(), t, pool)
 	engine := newEngine(t, pool, fakeAuthenticator{"user": user, "other": other}, config.Staging)
@@ -200,8 +209,8 @@ func TestPaidRoutesFollowTheEntitlement(t *testing.T) {
 	}
 
 	expectFree("user")
-	if got := send(t, engine, http.MethodGet, "/v1/me", "Authorization", "Bearer user"); got.Code != http.StatusOK || got.Body.String() != user.String() {
-		t.Errorf("/v1/me = %d %s", got.Code, got.Body)
+	if got := send(t, engine, http.MethodGet, "/v1/test", "Authorization", "Bearer user"); got.Code != http.StatusOK || got.Body.String() != user.String() {
+		t.Errorf("/v1/test = %d %s", got.Code, got.Body)
 	}
 
 	for range 2 {
@@ -223,10 +232,11 @@ func TestPaidRoutesFollowTheEntitlement(t *testing.T) {
 }
 
 func TestDevRoutes(t *testing.T) {
+	t.Parallel()
 	pool := dbtest.New(t)
 	user := dbtest.NewUser(t.Context(), t, pool)
-	staging := newEngine(t, pool, auth.RejectAll{}, config.Staging)
-	production := newEngine(t, pool, auth.RejectAll{}, config.Production)
+	staging := newEngine(t, pool, fakeAuthenticator{}, config.Staging)
+	production := newEngine(t, pool, fakeAuthenticator{}, config.Production)
 
 	for _, test := range []struct {
 		name     string
