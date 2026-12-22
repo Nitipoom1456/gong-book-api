@@ -1,0 +1,37 @@
+name: gong-book-api
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: gong
+      POSTGRES_PASSWORD: gong
+      POSTGRES_DB: gong
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -h, localhost, -U, gong]
+      interval: 1s
+      retries: 30
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: gong
+      MINIO_ROOT_PASSWORD: gong-local
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio:/data
+    healthcheck:
+      test: [CMD, mc, ready, local]
+      interval: 1s
+      retries: 30
+
+volumes:
+  postgres:
+  minio:

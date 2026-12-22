@@ -1,0 +1,55 @@
+version: "3"
+
+dotenv: [.env, .env.example]
+
+vars:
+  AIR: github.com/air-verse/air@v1.68.0
+  OAPI_CODEGEN: github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
+  SQLC_IMAGE: sqlc/sqlc:1.31.1
+  LINT_IMAGE: golangci/golangci-lint:v2.15.0
+
+tasks:
+  default:
+    cmd: task --list
+
+  up:
+    desc: Start Postgres and MinIO, then migrate
+    cmds:
+      - docker compose up -d --wait
+      - task: migrate
+
+  down:
+    desc: Stop Postgres and MinIO, keeping their data
+    cmd: docker compose down
+
+  migrate:
+    desc: Apply the migrations
+    cmd: go run ./cmd/api migrate
+
+  dev:
+    desc: Run the API with hot reload
+    cmd: go run {{.AIR}}
+
+  generate:
+    desc: Regenerate the server from openapi.yaml and the queries from SQL
+    cmds:
+      - go run {{.OAPI_CODEGEN}} -config api/oapi-codegen.yaml api/openapi.yaml
+      - docker run --rm -v "{{.ROOT_DIR}}:/src" -w /src {{.SQLC_IMAGE}} generate
+
+  lint:
+    desc: Run golangci-lint
+    cmd: docker run --rm -v "{{.ROOT_DIR}}:/src" -v gong-book-api-lint:/root/.cache -w /src {{.LINT_IMAGE}} golangci-lint run
+
+  test:
+    desc: Run every test (needs Docker)
+    env:
+      DOCKER_HOST:
+        sh: docker context inspect --format "{{`{{.Endpoints.docker.Host}}`}}"
+    cmd: go test ./...
+
+  check:
+    desc: Run what CI runs
+    cmds:
+      - task: generate
+      - task: lint
+      - task: test

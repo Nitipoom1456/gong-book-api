@@ -1,0 +1,172 @@
+openapi: 3.1.0
+info:
+  title: Gong Book API
+  version: 0.1.0
+  description: |
+    The contract between the Gong Book app and its server.
+
+    - Fields are camelCase. An empty field is sent as `null`, never left out.
+    - Times are RFC 3339 in UTC with millisecond precision.
+    - Errors are `application/problem+json` (RFC 9457).
+    - Everything under `/v1` needs a bearer token, except `/v1/auth/*`.
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+tags:
+  - name: system
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      tags: [system]
+      summary: The process is running. Does not touch the database.
+      security: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Status"
+  /readyz:
+    get:
+      operationId: getReadiness
+      tags: [system]
+      summary: The server can reach its database and take traffic.
+      security: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Status"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /version:
+    get:
+      operationId: getVersion
+      tags: [system]
+      summary: The build that is running.
+      security: []
+      responses:
+        "200":
+          description: The running build.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Version"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    PullCursor:
+      name: cursor
+      in: query
+      description: The `nextCursor` of the previous pull. 0 pulls everything.
+      schema:
+        type: integer
+        format: int64
+        minimum: 0
+        default: 0
+    PullLimit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 1000
+        default: 200
+  responses:
+    Status:
+      description: The check passed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Status"
+    Problem:
+      description: The request failed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    Status:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          const: ok
+    Version:
+      type: object
+      required: [version, commit]
+      properties:
+        version:
+          type: string
+          examples: [v0.1.0]
+        commit:
+          type: string
+    Problem:
+      type: object
+      required: [type, title, status, detail, requestId]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: Names the kind of problem, such as `entitlements/required`. `about:blank` means the status says it all.
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: [string, "null"]
+        requestId:
+          type: string
+          description: The same value as the `X-Request-ID` response header.
+    Timestamp:
+      type: string
+      format: date-time
+      description: RFC 3339, UTC, millisecond precision.
+      examples: ["2026-12-22T09:30:00.123Z"]
+    SyncFields:
+      type: object
+      description: The fields every editable synced row carries.
+      required: [id, updatedAt, deletedAt]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Made on the device and unique for one user. A UUID, except the default piles `main` and `wishlist`.
+        updatedAt:
+          $ref: "#/components/schemas/Timestamp"
+        deletedAt:
+          anyOf:
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
+    PushRows:
+      type: array
+      description: The rows of one push. Endpoints narrow the item type.
+      maxItems: 500
+      items: {}
+    PushResult:
+      type: object
+      required: [serverVersion]
+      properties:
+        serverVersion:
+          type: integer
+          format: int64
+    PullPage:
+      type: object
+      description: One page of a pull. Endpoints narrow the item type with `allOf`.
+      required: [items, nextCursor, hasMore]
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items: {}
+        nextCursor:
+          type: integer
+          format: int64
+          description: Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
+        hasMore:
+          type: boolean

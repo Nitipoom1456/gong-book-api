@@ -1,0 +1,9 @@
+package: api
+output: internal/api/api.gen.go
+generate:
+  gin-server: true
+  strict-server: true
+  models: true
+output-options:
+  skip-prune: true
+  name-normalizer: ToCamelCaseWithInitialisms
