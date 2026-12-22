@@ -112,6 +112,9 @@ func bookItem(b dbgen.Book) (api.Book, int64) {
 }
 
 func inMilliseconds(reads []api.BookRead) []api.BookRead {
+	if reads == nil {
+		return nil
+	}
 	rounded := make([]api.BookRead, len(reads))
 	for i, read := range reads {
 		rounded[i] = api.BookRead{

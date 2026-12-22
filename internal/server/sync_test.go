@@ -184,6 +184,12 @@ func TestSync(t *testing.T) {
 			d, full := server.device(t), fullRows[entity]
 			created := d.push(entity, full)
 
+			unstamped := maps.Clone(full)
+			delete(unstamped, "updatedAt")
+			for _, edit := range []row{unstamped, with(full, row{"updatedAt": nil})} {
+				expectProblem(t, d.tryPush(entity, edit), http.StatusBadRequest, "about:blank")
+			}
+
 			d.push(entity, with(full, row{"updatedAt": monday, "deletedAt": monday}))
 			if got := d.only(entity); !reflect.DeepEqual(got, full) {
 				t.Errorf("an older edit replaced the row: %v", got)
@@ -276,6 +282,7 @@ func TestSync(t *testing.T) {
 			"an unknown status":    d.tryPush("books", with(full, row{"status": "lost"})),
 			"a rating of six":      d.tryPush("books", with(full, row{"rating": 6})),
 			"no authors list":      d.tryPush("books", with(full, row{"authors": nil})),
+			"no past reads list":   d.tryPush("books", with(full, row{"pastReads": nil})),
 			"a zero byte":          d.tryPush("books", with(full, row{"note": "a\x00b"})),
 			"a time that is not":   d.tryPush("books", with(full, row{"updatedAt": "yesterday"})),
 			"too many rows":        d.tryPush("books", make([]row, 501)...),
@@ -309,7 +316,7 @@ func TestSync(t *testing.T) {
 		}
 	})
 
-	t.Run("a free account and a deleted one", func(t *testing.T) {
+	t.Run("a free account", func(t *testing.T) {
 		d := server.device(t)
 		if _, err := pool.Exec(t.Context(), "DELETE FROM entitlements WHERE user_id = $1", d.user); err != nil {
 			t.Fatal(err)
