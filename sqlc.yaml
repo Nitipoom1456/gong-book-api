@@ -20,3 +20,8 @@ sql:
               import: time
               type: Time
               pointer: true
+          - column: books.past_reads
+            go_type:
+              import: github.com/Nitipoom1456/gong-book-api/internal/api
+              type: BookRead
+              slice: true

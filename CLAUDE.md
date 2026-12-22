@@ -32,7 +32,8 @@ The server for the Gong Book app. Tickets are in the Linear project **Gong Book*
 - Every query filters on `@user_id`, and an upsert names `(user_id, id)` as its conflict target. `queries/scope_test.go` fails otherwise. Its short list of exceptions is for sign-in, where the user is not known yet.
 - Every write to a synced row sets `server_version = nextval('server_version_seq')` again.
 - No foreign keys between synced tables: rows arrive in any order. Only `user_id` references `users`, with `ON DELETE CASCADE`.
-- `status_events` and `explore_swipes` are append-only.
+- An edit is kept only when its `updated_at` is later than the row's. `status_events` are append-only, and the only edit to a row of `explore_swipes` is its `deleted_at`, once.
+- A push locks the user's row first, so its versions commit in order. Without that, a pull moves its cursor past a row that is still being saved and never sees it.
 - Once a migration has been deployed, change the schema with a new one.
 
 ## Code

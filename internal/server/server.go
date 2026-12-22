@@ -19,12 +19,14 @@ import (
 	"github.com/Nitipoom1456/gong-book-api/internal/platform/config"
 	"github.com/Nitipoom1456/gong-book-api/internal/platform/httpx"
 	"github.com/Nitipoom1456/gong-book-api/internal/platform/telemetry"
+	"github.com/Nitipoom1456/gong-book-api/internal/sync"
 )
 
 const (
 	authAttemptEvery = 2 * time.Second
 	authBurst        = 10
 	authBodyLimit    = 64 << 10
+	syncBodyLimit    = 8 << 20
 	readinessTimeout = 2 * time.Second
 )
 
@@ -60,12 +62,14 @@ func New(d Dependencies) (*gin.Engine, error) {
 		under(httpx.NoStore, "/v1/auth/"),
 		except(auth.Require(d.Authenticator, d.Logger), "/v1/auth/"),
 		under(paid, "/v1/sync/", "/v1/uploads/"),
+		under(httpx.LimitBody(syncBodyLimit), "/v1/sync/"),
 	)
 
 	routes := handlers{
 		system{d.Pool, d.Version},
 		auth.NewHandler(d.Sessions, d.Logger),
 		account.NewHandler(d.Pool, d.Apple, d.Logger),
+		sync.NewHandler(d.Pool),
 	}
 	api.RegisterHandlersWithOptions(engine,
 		api.NewStrictHandlerWithOptions(routes, nil, strictOptions(d.Logger)),
@@ -120,7 +124,11 @@ func strictOptions(logger *slog.Logger) api.StrictGinServerOptions {
 	}
 	return api.StrictGinServerOptions{
 		RequestErrorHandlerFunc: func(c *gin.Context, err error) {
-			httpx.Abort(c, http.StatusBadRequest, httpx.TypeBlank, err.Error())
+			status := http.StatusBadRequest
+			if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
+				status = http.StatusRequestEntityTooLarge
+			}
+			httpx.Abort(c, status, httpx.TypeBlank, err.Error())
 		},
 		HandlerErrorFunc:         failed,
 		ResponseErrorHandlerFunc: failed,
@@ -130,12 +138,14 @@ func strictOptions(logger *slog.Logger) api.StrictGinServerOptions {
 type (
 	authRoutes    = auth.Handler
 	accountRoutes = account.Handler
+	syncRoutes    = sync.Handler
 )
 
 type handlers struct {
 	system
 	authRoutes
 	accountRoutes
+	syncRoutes
 }
 
 type system struct {
