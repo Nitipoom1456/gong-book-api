@@ -60,6 +60,15 @@ curl -X POST   -H "X-Dev-Token: local-dev-token" localhost:8080/dev/entitlements
 curl -X DELETE -H "X-Dev-Token: local-dev-token" localhost:8080/dev/entitlements/<userId>
 ```
 
+## Sync
+
+The app keeps its own database and this server keeps a copy. Each of books, piles, goals, status events and Explore swipes has one pair of endpoints under `/v1/sync`:
+
+- `POST` sends up to 500 rows changed on the device, 8 MB at most (413 above that: send fewer). All of them are saved or none. Sending the same rows again changes nothing.
+- `GET ?cursor=&limit=` returns the rows saved after the cursor, deleted ones included. Each entity has its own cursor.
+
+When two devices edit the same row, the later `updatedAt` wins, by the clock of the device. The loser's push still answers 200, and its next pull brings the row that won. Rows may arrive before the rows they point to.
+
 ## Deploy
 
 The image has two commands: no argument serves the API, and `migrate` applies the migrations and exits. Run `migrate` before each new version starts.
@@ -82,10 +91,11 @@ internal/
   account/             the signed-in user, and deleting them
   auth/                who is calling: Apple, Google, sessions and tokens
   entitlements/        who has paid
+  sync/                push and pull for the five synced tables
   server/              puts the routes and guards together
   platform/            config, database, HTTP helpers, logging, tracing
 migrations/            goose
 queries/               sqlc
 ```
 
-`sync`, `uploads`, `config` and `devices` join `internal/` with the cards that need them.
+`uploads`, `config` and `devices` join `internal/` with the cards that need them.

@@ -339,7 +339,7 @@ func TestSignInRefuses(t *testing.T) {
 		expectProblem(t, c.appleSignIn(c.provider.apple(), "good-code"), http.StatusBadGateway, "about:blank")
 	})
 	t.Run("a body that is too large", func(t *testing.T) {
-		expectProblem(t, c.googleSignIn(strings.Repeat("a", authBodyLimit)), http.StatusBadRequest, "about:blank")
+		expectProblem(t, c.googleSignIn(strings.Repeat("a", authBodyLimit)), http.StatusRequestEntityTooLarge, "about:blank")
 	})
 	if users := c.count("SELECT count(*) FROM users"); users != 0 {
 		t.Errorf("%d users were created", users)

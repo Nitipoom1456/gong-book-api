@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Gong Book API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     The contract between the Gong Book app and its server.
 
@@ -9,6 +9,9 @@ info:
     - Times are RFC 3339 in UTC with millisecond precision.
     - Errors are `application/problem+json` (RFC 9457).
     - Everything under `/v1` needs a bearer token, except `/v1/auth/*`.
+    - Sync keeps the edit with the later `updatedAt`. An older one is ignored without an error, and the next pull
+      brings the row that won. A push is saved whole or not at all, and sending it again changes nothing. A push
+      over 8 MB answers 413.
 servers:
   - url: /
 security:
@@ -17,6 +20,7 @@ tags:
   - name: system
   - name: auth
   - name: account
+  - name: sync
 paths:
   /healthz:
     get:
@@ -139,6 +143,181 @@ paths:
           description: The account is gone.
         default:
           $ref: "#/components/responses/Problem"
+  /v1/sync/books:
+    post:
+      operationId: pushBooks
+      tags: [sync]
+      summary: Books that changed on this device.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              maxItems: 500
+              items:
+                $ref: "#/components/schemas/Book"
+      responses:
+        "200":
+          $ref: "#/components/responses/Pushed"
+        default:
+          $ref: "#/components/responses/Problem"
+    get:
+      operationId: pullBooks
+      tags: [sync]
+      summary: Rows that changed since the cursor, deleted ones included.
+      parameters:
+        - $ref: "#/components/parameters/PullCursor"
+        - $ref: "#/components/parameters/PullLimit"
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookPage"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/sync/piles:
+    post:
+      operationId: pushPiles
+      tags: [sync]
+      summary: Piles that changed on this device.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              maxItems: 500
+              items:
+                $ref: "#/components/schemas/Pile"
+      responses:
+        "200":
+          $ref: "#/components/responses/Pushed"
+        default:
+          $ref: "#/components/responses/Problem"
+    get:
+      operationId: pullPiles
+      tags: [sync]
+      summary: Rows that changed since the cursor, deleted ones included.
+      parameters:
+        - $ref: "#/components/parameters/PullCursor"
+        - $ref: "#/components/parameters/PullLimit"
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PilePage"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/sync/goals:
+    post:
+      operationId: pushGoals
+      tags: [sync]
+      summary: Goals that changed on this device.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              maxItems: 500
+              items:
+                $ref: "#/components/schemas/Goal"
+      responses:
+        "200":
+          $ref: "#/components/responses/Pushed"
+        default:
+          $ref: "#/components/responses/Problem"
+    get:
+      operationId: pullGoals
+      tags: [sync]
+      summary: Rows that changed since the cursor, deleted ones included.
+      parameters:
+        - $ref: "#/components/parameters/PullCursor"
+        - $ref: "#/components/parameters/PullLimit"
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoalPage"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/sync/status-events:
+    post:
+      operationId: pushStatusEvents
+      tags: [sync]
+      summary: Status changes that happened on this device. They are never edited, and an id the server already has is ignored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              maxItems: 500
+              items:
+                $ref: "#/components/schemas/StatusEvent"
+      responses:
+        "200":
+          $ref: "#/components/responses/Pushed"
+        default:
+          $ref: "#/components/responses/Problem"
+    get:
+      operationId: pullStatusEvents
+      tags: [sync]
+      summary: Rows that changed since the cursor, deleted ones included.
+      parameters:
+        - $ref: "#/components/parameters/PullCursor"
+        - $ref: "#/components/parameters/PullLimit"
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusEventPage"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/sync/explore-swipes:
+    post:
+      operationId: pushExploreSwipes
+      tags: [sync]
+      summary: Swipes made on this device. The only edit is `deletedAt`, for an undo, and it is final.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              maxItems: 500
+              items:
+                $ref: "#/components/schemas/ExploreSwipe"
+      responses:
+        "200":
+          $ref: "#/components/responses/Pushed"
+        default:
+          $ref: "#/components/responses/Problem"
+    get:
+      operationId: pullExploreSwipes
+      tags: [sync]
+      summary: Rows that changed since the cursor, deleted ones included.
+      parameters:
+        - $ref: "#/components/parameters/PullCursor"
+        - $ref: "#/components/parameters/PullLimit"
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExploreSwipePage"
+        default:
+          $ref: "#/components/responses/Problem"
 components:
   securitySchemes:
     bearerAuth:
@@ -187,6 +366,12 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Session"
+    Pushed:
+      description: The rows are saved, or the server already had something newer.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/PushResult"
     Problem:
       description: The request failed.
       content:
@@ -289,16 +474,13 @@ components:
           maxLength: 64
           description: Made on the device and unique for one user. A UUID, except the default piles `main` and `wishlist`.
         updatedAt:
-          $ref: "#/components/schemas/Timestamp"
+          allOf:
+            - $ref: "#/components/schemas/Timestamp"
+          description: When the row was last edited, by the clock of the device. Always later than the value it replaces, even when that clock runs behind.
         deletedAt:
           anyOf:
             - $ref: "#/components/schemas/Timestamp"
             - type: "null"
-    PushRows:
-      type: array
-      description: The rows of one push. Endpoints narrow the item type.
-      maxItems: 500
-      items: {}
     PushResult:
       type: object
       required: [serverVersion]
@@ -306,18 +488,293 @@ components:
         serverVersion:
           type: integer
           format: int64
-    PullPage:
+          description: The highest version of this person's rows. Never use it as a cursor, because it would skip rows from other devices.
+    BookPage:
       type: object
-      description: One page of a pull. Endpoints narrow the item type with `allOf`.
       required: [items, nextCursor, hasMore]
       properties:
         items:
           type: array
           maxItems: 1000
-          items: {}
+          items:
+            $ref: "#/components/schemas/Book"
         nextCursor:
           type: integer
           format: int64
           description: Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
         hasMore:
           type: boolean
+    PilePage:
+      type: object
+      required: [items, nextCursor, hasMore]
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/Pile"
+        nextCursor:
+          type: integer
+          format: int64
+          description: Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
+        hasMore:
+          type: boolean
+    GoalPage:
+      type: object
+      required: [items, nextCursor, hasMore]
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/Goal"
+        nextCursor:
+          type: integer
+          format: int64
+          description: Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
+        hasMore:
+          type: boolean
+    StatusEventPage:
+      type: object
+      required: [items, nextCursor, hasMore]
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/StatusEvent"
+        nextCursor:
+          type: integer
+          format: int64
+          description: Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
+        hasMore:
+          type: boolean
+    ExploreSwipePage:
+      type: object
+      required: [items, nextCursor, hasMore]
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/ExploreSwipe"
+        nextCursor:
+          type: integer
+          format: int64
+          description: Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
+        hasMore:
+          type: boolean
+    BookStatus:
+      type: string
+      enum: [wish, dong, reading, finished, dnf]
+    Book:
+      allOf:
+        - $ref: "#/components/schemas/SyncFields"
+        - type: object
+          required:
+            - pileId
+            - title
+            - authors
+            - categories
+            - status
+            - isbn
+            - googleBooksId
+            - pageCount
+            - coverUrl
+            - pricePaid
+            - purchasedAt
+            - addedAt
+            - startedAt
+            - finishedAt
+            - pastReads
+            - rating
+            - note
+            - sortOrder
+            - heightMm
+            - widthMm
+            - thicknessMm
+            - sizeClass
+            - spineColor
+            - spinePhotoKey
+          properties:
+            pileId:
+              type: string
+              description: May name a pile that has not arrived yet, or one that was deleted on another device.
+            title:
+              type: string
+            authors:
+              type: array
+              items:
+                type: string
+            categories:
+              type: array
+              items:
+                type: string
+            status:
+              $ref: "#/components/schemas/BookStatus"
+            isbn:
+              type: [string, "null"]
+              description: ISBN-13.
+            googleBooksId:
+              type: [string, "null"]
+            pageCount:
+              type: [integer, "null"]
+              format: int32
+            coverUrl:
+              type: [string, "null"]
+            pricePaid:
+              type: [number, "null"]
+              format: double
+              description: In Thai baht.
+            purchasedAt:
+              anyOf:
+                - $ref: "#/components/schemas/Timestamp"
+                - type: "null"
+            addedAt:
+              $ref: "#/components/schemas/Timestamp"
+            startedAt:
+              anyOf:
+                - $ref: "#/components/schemas/Timestamp"
+                - type: "null"
+            finishedAt:
+              anyOf:
+                - $ref: "#/components/schemas/Timestamp"
+                - type: "null"
+            pastReads:
+              type: array
+              description: The reads that finished before the book went back to its pile, oldest first.
+              items:
+                $ref: "#/components/schemas/BookRead"
+            rating:
+              type: [integer, "null"]
+              format: int16
+              minimum: 1
+              maximum: 5
+            note:
+              type: [string, "null"]
+            sortOrder:
+              type: [integer, "null"]
+              format: int32
+            heightMm:
+              type: [number, "null"]
+              format: double
+            widthMm:
+              type: [number, "null"]
+              format: double
+            thicknessMm:
+              type: [number, "null"]
+              format: double
+            sizeClass:
+              type: [string, "null"]
+              description: One of `pocket`, `a5`, `b5` and `large`.
+            spineColor:
+              type: [integer, "null"]
+              format: int64
+              description: ARGB in 32 bits.
+            spinePhotoKey:
+              type: [string, "null"]
+    BookRead:
+      type: object
+      required: [startedAt, finishedAt, returnedAt]
+      properties:
+        startedAt:
+          anyOf:
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
+        finishedAt:
+          $ref: "#/components/schemas/Timestamp"
+        returnedAt:
+          anyOf:
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
+    PileKind:
+      type: string
+      enum: [dong, wish]
+    PileOrderMode:
+      type: string
+      enum: [default, custom]
+    Pile:
+      allOf:
+        - $ref: "#/components/schemas/SyncFields"
+        - type: object
+          required: [name, kind, orderMode, sortOrder, createdAt]
+          properties:
+            name:
+              type: string
+            kind:
+              $ref: "#/components/schemas/PileKind"
+            orderMode:
+              $ref: "#/components/schemas/PileOrderMode"
+            sortOrder:
+              type: integer
+              format: int32
+            createdAt:
+              $ref: "#/components/schemas/Timestamp"
+    GoalTargetKind:
+      type: string
+      enum: [books, height_cm]
+    Goal:
+      allOf:
+        - $ref: "#/components/schemas/SyncFields"
+        - type: object
+          required: [targetKind, targetValue, dueOn, createdAt]
+          properties:
+            targetKind:
+              $ref: "#/components/schemas/GoalTargetKind"
+            targetValue:
+              type: number
+              format: double
+              minimum: 0
+            dueOn:
+              type: string
+              format: date
+            createdAt:
+              $ref: "#/components/schemas/Timestamp"
+    StatusEvent:
+      type: object
+      required: [id, bookId, fromStatus, toStatus, occurredAt]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+        bookId:
+          type: string
+        fromStatus:
+          anyOf:
+            - $ref: "#/components/schemas/BookStatus"
+            - type: "null"
+          description: Null when the book was just added.
+        toStatus:
+          $ref: "#/components/schemas/BookStatus"
+        occurredAt:
+          $ref: "#/components/schemas/Timestamp"
+    SwipeDirection:
+      type: string
+      enum: [right, left, up]
+    ExploreSwipe:
+      type: object
+      required: [id, bookKey, title, authors, direction, reason, swipedAt, deletedAt]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+        bookKey:
+          type: string
+        title:
+          type: string
+        authors:
+          type: array
+          items:
+            type: string
+        direction:
+          $ref: "#/components/schemas/SwipeDirection"
+        reason:
+          type: [string, "null"]
+        swipedAt:
+          $ref: "#/components/schemas/Timestamp"
+        deletedAt:
+          anyOf:
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"

@@ -16,6 +16,87 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for BookStatus.
+const (
+	BookStatusDnf      BookStatus = "dnf"
+	BookStatusDong     BookStatus = "dong"
+	BookStatusFinished BookStatus = "finished"
+	BookStatusReading  BookStatus = "reading"
+	BookStatusWish     BookStatus = "wish"
+)
+
+// Valid indicates whether the value is a known member of the BookStatus enum.
+func (e BookStatus) Valid() bool {
+	switch e {
+	case BookStatusDnf:
+		return true
+	case BookStatusDong:
+		return true
+	case BookStatusFinished:
+		return true
+	case BookStatusReading:
+		return true
+	case BookStatusWish:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GoalTargetKind.
+const (
+	Books    GoalTargetKind = "books"
+	HeightCm GoalTargetKind = "height_cm"
+)
+
+// Valid indicates whether the value is a known member of the GoalTargetKind enum.
+func (e GoalTargetKind) Valid() bool {
+	switch e {
+	case Books:
+		return true
+	case HeightCm:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PileKind.
+const (
+	PileKindDong PileKind = "dong"
+	PileKindWish PileKind = "wish"
+)
+
+// Valid indicates whether the value is a known member of the PileKind enum.
+func (e PileKind) Valid() bool {
+	switch e {
+	case PileKindDong:
+		return true
+	case PileKindWish:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PileOrderMode.
+const (
+	Custom  PileOrderMode = "custom"
+	Default PileOrderMode = "default"
+)
+
+// Valid indicates whether the value is a known member of the PileOrderMode enum.
+func (e PileOrderMode) Valid() bool {
+	switch e {
+	case Custom:
+		return true
+	case Default:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StatusStatus.
 const (
 	Ok StatusStatus = "ok"
@@ -25,6 +106,27 @@ const (
 func (e StatusStatus) Valid() bool {
 	switch e {
 	case Ok:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SwipeDirection.
+const (
+	Left  SwipeDirection = "left"
+	Right SwipeDirection = "right"
+	Up    SwipeDirection = "up"
+)
+
+// Valid indicates whether the value is a known member of the SwipeDirection enum.
+func (e SwipeDirection) Valid() bool {
+	switch e {
+	case Left:
+		return true
+	case Right:
+		return true
+	case Up:
 		return true
 	default:
 		return false
@@ -59,12 +161,173 @@ type AppleSignIn struct {
 	Nonce *string `json:"nonce"`
 }
 
+// Book defines model for Book.
+type Book struct {
+	// AddedAt RFC 3339, UTC, millisecond precision.
+	//
+	// Examples: 2026-12-22T09:30:00.123Z
+	AddedAt       Timestamp  `json:"addedAt"`
+	Authors       []string   `json:"authors"`
+	Categories    []string   `json:"categories"`
+	CoverURL      *string    `json:"coverUrl"`
+	DeletedAt     *Timestamp `json:"deletedAt"`
+	FinishedAt    *Timestamp `json:"finishedAt"`
+	GoogleBooksID *string    `json:"googleBooksId"`
+	HeightMm      *float64   `json:"heightMm"`
+
+	// ID Made on the device and unique for one user. A UUID, except the default piles `main` and `wishlist`.
+	ID string `json:"id"`
+
+	// Isbn ISBN-13.
+	Isbn      *string `json:"isbn"`
+	Note      *string `json:"note"`
+	PageCount *int32  `json:"pageCount"`
+
+	// PastReads The reads that finished before the book went back to its pile, oldest first.
+	PastReads []BookRead `json:"pastReads"`
+
+	// PileID May name a pile that has not arrived yet, or one that was deleted on another device.
+	PileID string `json:"pileId"`
+
+	// PricePaid In Thai baht.
+	PricePaid   *float64   `json:"pricePaid"`
+	PurchasedAt *Timestamp `json:"purchasedAt"`
+	Rating      *int16     `json:"rating"`
+
+	// SizeClass One of `pocket`, `a5`, `b5` and `large`.
+	SizeClass *string `json:"sizeClass"`
+	SortOrder *int32  `json:"sortOrder"`
+
+	// SpineColor ARGB in 32 bits.
+	SpineColor    *int64     `json:"spineColor"`
+	SpinePhotoKey *string    `json:"spinePhotoKey"`
+	StartedAt     *Timestamp `json:"startedAt"`
+	Status        BookStatus `json:"status"`
+	ThicknessMm   *float64   `json:"thicknessMm"`
+	Title         string     `json:"title"`
+
+	// UpdatedAt When the row was last edited, by the clock of the device. Always later than the value it replaces, even when that clock runs behind.
+	UpdatedAt Timestamp `json:"updatedAt"`
+	WidthMm   *float64  `json:"widthMm"`
+}
+
+// BookPage defines model for BookPage.
+type BookPage struct {
+	HasMore bool   `json:"hasMore"`
+	Items   []Book `json:"items"`
+
+	// NextCursor Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
+	NextCursor int64 `json:"nextCursor"`
+}
+
+// BookRead defines model for BookRead.
+type BookRead struct {
+	// FinishedAt RFC 3339, UTC, millisecond precision.
+	//
+	// Examples: 2026-12-22T09:30:00.123Z
+	FinishedAt Timestamp  `json:"finishedAt"`
+	ReturnedAt *Timestamp `json:"returnedAt"`
+	StartedAt  *Timestamp `json:"startedAt"`
+}
+
+// BookStatus defines model for BookStatus.
+type BookStatus string
+
+// ExploreSwipe defines model for ExploreSwipe.
+type ExploreSwipe struct {
+	Authors   []string       `json:"authors"`
+	BookKey   string         `json:"bookKey"`
+	DeletedAt *Timestamp     `json:"deletedAt"`
+	Direction SwipeDirection `json:"direction"`
+	ID        string         `json:"id"`
+	Reason    *string        `json:"reason"`
+
+	// SwipedAt RFC 3339, UTC, millisecond precision.
+	//
+	// Examples: 2026-12-22T09:30:00.123Z
+	SwipedAt Timestamp `json:"swipedAt"`
+	Title    string    `json:"title"`
+}
+
+// ExploreSwipePage defines model for ExploreSwipePage.
+type ExploreSwipePage struct {
+	HasMore bool           `json:"hasMore"`
+	Items   []ExploreSwipe `json:"items"`
+
+	// NextCursor Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
+	NextCursor int64 `json:"nextCursor"`
+}
+
+// Goal defines model for Goal.
+type Goal struct {
+	// CreatedAt RFC 3339, UTC, millisecond precision.
+	//
+	// Examples: 2026-12-22T09:30:00.123Z
+	CreatedAt Timestamp          `json:"createdAt"`
+	DeletedAt *Timestamp         `json:"deletedAt"`
+	DueOn     openapi_types.Date `json:"dueOn"`
+
+	// ID Made on the device and unique for one user. A UUID, except the default piles `main` and `wishlist`.
+	ID          string         `json:"id"`
+	TargetKind  GoalTargetKind `json:"targetKind"`
+	TargetValue float64        `json:"targetValue"`
+
+	// UpdatedAt When the row was last edited, by the clock of the device. Always later than the value it replaces, even when that clock runs behind.
+	UpdatedAt Timestamp `json:"updatedAt"`
+}
+
+// GoalPage defines model for GoalPage.
+type GoalPage struct {
+	HasMore bool   `json:"hasMore"`
+	Items   []Goal `json:"items"`
+
+	// NextCursor Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
+	NextCursor int64 `json:"nextCursor"`
+}
+
+// GoalTargetKind defines model for GoalTargetKind.
+type GoalTargetKind string
+
 // GoogleSignIn defines model for GoogleSignIn.
 type GoogleSignIn struct {
 	IDToken string `json:"idToken"`
 
 	// Nonce The random text whose SHA-256, in lowercase hex, was given to Google as the nonce.
 	Nonce *string `json:"nonce"`
+}
+
+// Pile defines model for Pile.
+type Pile struct {
+	// CreatedAt RFC 3339, UTC, millisecond precision.
+	//
+	// Examples: 2026-12-22T09:30:00.123Z
+	CreatedAt Timestamp  `json:"createdAt"`
+	DeletedAt *Timestamp `json:"deletedAt"`
+
+	// ID Made on the device and unique for one user. A UUID, except the default piles `main` and `wishlist`.
+	ID        string        `json:"id"`
+	Kind      PileKind      `json:"kind"`
+	Name      string        `json:"name"`
+	OrderMode PileOrderMode `json:"orderMode"`
+	SortOrder int32         `json:"sortOrder"`
+
+	// UpdatedAt When the row was last edited, by the clock of the device. Always later than the value it replaces, even when that clock runs behind.
+	UpdatedAt Timestamp `json:"updatedAt"`
+}
+
+// PileKind defines model for PileKind.
+type PileKind string
+
+// PileOrderMode defines model for PileOrderMode.
+type PileOrderMode string
+
+// PilePage defines model for PilePage.
+type PilePage struct {
+	HasMore bool   `json:"hasMore"`
+	Items   []Pile `json:"items"`
+
+	// NextCursor Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
+	NextCursor int64 `json:"nextCursor"`
 }
 
 // Problem defines model for Problem.
@@ -80,22 +343,11 @@ type Problem struct {
 	Type string `json:"type"`
 }
 
-// PullPage One page of a pull. Endpoints narrow the item type with `allOf`.
-type PullPage struct {
-	HasMore bool  `json:"hasMore"`
-	Items   []any `json:"items"`
-
-	// NextCursor Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
-	NextCursor int64 `json:"nextCursor"`
-}
-
 // PushResult defines model for PushResult.
 type PushResult struct {
+	// ServerVersion The highest version of this person's rows. Never use it as a cursor, because it would skip rows from other devices.
 	ServerVersion int64 `json:"serverVersion"`
 }
-
-// PushRows The rows of one push. Endpoints narrow the item type.
-type PushRows = []any
 
 // Session defines model for Session.
 type Session struct {
@@ -115,6 +367,33 @@ type Status struct {
 // StatusStatus defines model for Status.Status.
 type StatusStatus string
 
+// StatusEvent defines model for StatusEvent.
+type StatusEvent struct {
+	BookID string `json:"bookId"`
+
+	// FromStatus Null when the book was just added.
+	FromStatus *BookStatus `json:"fromStatus"`
+	ID         string      `json:"id"`
+
+	// OccurredAt RFC 3339, UTC, millisecond precision.
+	//
+	// Examples: 2026-12-22T09:30:00.123Z
+	OccurredAt Timestamp  `json:"occurredAt"`
+	ToStatus   BookStatus `json:"toStatus"`
+}
+
+// StatusEventPage defines model for StatusEventPage.
+type StatusEventPage struct {
+	HasMore bool          `json:"hasMore"`
+	Items   []StatusEvent `json:"items"`
+
+	// NextCursor Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
+	NextCursor int64 `json:"nextCursor"`
+}
+
+// SwipeDirection defines model for SwipeDirection.
+type SwipeDirection string
+
 // SyncFields The fields every editable synced row carries.
 type SyncFields struct {
 	DeletedAt *Timestamp `json:"deletedAt"`
@@ -122,9 +401,7 @@ type SyncFields struct {
 	// ID Made on the device and unique for one user. A UUID, except the default piles `main` and `wishlist`.
 	ID string `json:"id"`
 
-	// UpdatedAt RFC 3339, UTC, millisecond precision.
-	//
-	// Examples: 2026-12-22T09:30:00.123Z
+	// UpdatedAt When the row was last edited, by the clock of the device. Always later than the value it replaces, even when that clock runs behind.
 	UpdatedAt Timestamp `json:"updatedAt"`
 }
 
@@ -156,6 +433,9 @@ type PullCursor = int64
 // PullLimit defines model for PullLimit.
 type PullLimit = int
 
+// Pushed defines model for Pushed.
+type Pushed = PushResult
+
 // RefreshToken defines model for RefreshToken.
 type RefreshToken struct {
 	RefreshToken string `json:"refreshToken"`
@@ -171,6 +451,56 @@ type RefreshSessionJSONBody struct {
 	RefreshToken string `json:"refreshToken"`
 }
 
+// PullBooksParams defines parameters for PullBooks.
+type PullBooksParams struct {
+	// Cursor The `nextCursor` of the previous pull. 0 pulls everything.
+	Cursor *PullCursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *PullLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// PushBooksJSONBody defines body for PushBooks for application/json ContentType.
+type PushBooksJSONBody = []Book
+
+// PullExploreSwipesParams defines parameters for PullExploreSwipes.
+type PullExploreSwipesParams struct {
+	// Cursor The `nextCursor` of the previous pull. 0 pulls everything.
+	Cursor *PullCursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *PullLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// PushExploreSwipesJSONBody defines body for PushExploreSwipes for application/json ContentType.
+type PushExploreSwipesJSONBody = []ExploreSwipe
+
+// PullGoalsParams defines parameters for PullGoals.
+type PullGoalsParams struct {
+	// Cursor The `nextCursor` of the previous pull. 0 pulls everything.
+	Cursor *PullCursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *PullLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// PushGoalsJSONBody defines body for PushGoals for application/json ContentType.
+type PushGoalsJSONBody = []Goal
+
+// PullPilesParams defines parameters for PullPiles.
+type PullPilesParams struct {
+	// Cursor The `nextCursor` of the previous pull. 0 pulls everything.
+	Cursor *PullCursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *PullLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// PushPilesJSONBody defines body for PushPiles for application/json ContentType.
+type PushPilesJSONBody = []Pile
+
+// PullStatusEventsParams defines parameters for PullStatusEvents.
+type PullStatusEventsParams struct {
+	// Cursor The `nextCursor` of the previous pull. 0 pulls everything.
+	Cursor *PullCursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *PullLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// PushStatusEventsJSONBody defines body for PushStatusEvents for application/json ContentType.
+type PushStatusEventsJSONBody = []StatusEvent
+
 // SignInWithAppleJSONRequestBody defines body for SignInWithApple for application/json ContentType.
 type SignInWithAppleJSONRequestBody = AppleSignIn
 
@@ -182,6 +512,21 @@ type SignOutJSONRequestBody SignOutJSONBody
 
 // RefreshSessionJSONRequestBody defines body for RefreshSession for application/json ContentType.
 type RefreshSessionJSONRequestBody RefreshSessionJSONBody
+
+// PushBooksJSONRequestBody defines body for PushBooks for application/json ContentType.
+type PushBooksJSONRequestBody = PushBooksJSONBody
+
+// PushExploreSwipesJSONRequestBody defines body for PushExploreSwipes for application/json ContentType.
+type PushExploreSwipesJSONRequestBody = PushExploreSwipesJSONBody
+
+// PushGoalsJSONRequestBody defines body for PushGoals for application/json ContentType.
+type PushGoalsJSONRequestBody = PushGoalsJSONBody
+
+// PushPilesJSONRequestBody defines body for PushPiles for application/json ContentType.
+type PushPilesJSONRequestBody = PushPilesJSONBody
+
+// PushStatusEventsJSONRequestBody defines body for PushStatusEvents for application/json ContentType.
+type PushStatusEventsJSONRequestBody = PushStatusEventsJSONBody
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -209,6 +554,36 @@ type ServerInterface interface {
 	// GetMe The signed-in user.
 	// (GET /v1/me)
 	GetMe(c *gin.Context)
+	// PullBooks Rows that changed since the cursor, deleted ones included.
+	// (GET /v1/sync/books)
+	PullBooks(c *gin.Context, params PullBooksParams)
+	// PushBooks Books that changed on this device.
+	// (POST /v1/sync/books)
+	PushBooks(c *gin.Context)
+	// PullExploreSwipes Rows that changed since the cursor, deleted ones included.
+	// (GET /v1/sync/explore-swipes)
+	PullExploreSwipes(c *gin.Context, params PullExploreSwipesParams)
+	// PushExploreSwipes Swipes made on this device. The only edit is `deletedAt`, for an undo, and it is final.
+	// (POST /v1/sync/explore-swipes)
+	PushExploreSwipes(c *gin.Context)
+	// PullGoals Rows that changed since the cursor, deleted ones included.
+	// (GET /v1/sync/goals)
+	PullGoals(c *gin.Context, params PullGoalsParams)
+	// PushGoals Goals that changed on this device.
+	// (POST /v1/sync/goals)
+	PushGoals(c *gin.Context)
+	// PullPiles Rows that changed since the cursor, deleted ones included.
+	// (GET /v1/sync/piles)
+	PullPiles(c *gin.Context, params PullPilesParams)
+	// PushPiles Piles that changed on this device.
+	// (POST /v1/sync/piles)
+	PushPiles(c *gin.Context)
+	// PullStatusEvents Rows that changed since the cursor, deleted ones included.
+	// (GET /v1/sync/status-events)
+	PullStatusEvents(c *gin.Context, params PullStatusEventsParams)
+	// PushStatusEvents Status changes that happened on this device. They are never edited, and an id the server already has is ignored.
+	// (POST /v1/sync/status-events)
+	PushStatusEvents(c *gin.Context)
 	// GetVersion The build that is running.
 	// (GET /version)
 	GetVersion(c *gin.Context)
@@ -327,6 +702,246 @@ func (siw *ServerInterfaceWrapper) GetMe(c *gin.Context) {
 	siw.Handler.GetMe(c)
 }
 
+// PullBooks operation middleware
+func (siw *ServerInterfaceWrapper) PullBooks(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PullBooksParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", c.Request.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter cursor: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PullBooks(c, params)
+}
+
+// PushBooks operation middleware
+func (siw *ServerInterfaceWrapper) PushBooks(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PushBooks(c)
+}
+
+// PullExploreSwipes operation middleware
+func (siw *ServerInterfaceWrapper) PullExploreSwipes(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PullExploreSwipesParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", c.Request.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter cursor: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PullExploreSwipes(c, params)
+}
+
+// PushExploreSwipes operation middleware
+func (siw *ServerInterfaceWrapper) PushExploreSwipes(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PushExploreSwipes(c)
+}
+
+// PullGoals operation middleware
+func (siw *ServerInterfaceWrapper) PullGoals(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PullGoalsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", c.Request.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter cursor: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PullGoals(c, params)
+}
+
+// PushGoals operation middleware
+func (siw *ServerInterfaceWrapper) PushGoals(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PushGoals(c)
+}
+
+// PullPiles operation middleware
+func (siw *ServerInterfaceWrapper) PullPiles(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PullPilesParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", c.Request.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter cursor: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PullPiles(c, params)
+}
+
+// PushPiles operation middleware
+func (siw *ServerInterfaceWrapper) PushPiles(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PushPiles(c)
+}
+
+// PullStatusEvents operation middleware
+func (siw *ServerInterfaceWrapper) PullStatusEvents(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PullStatusEventsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", c.Request.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter cursor: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PullStatusEvents(c, params)
+}
+
+// PushStatusEvents operation middleware
+func (siw *ServerInterfaceWrapper) PushStatusEvents(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PushStatusEvents(c)
+}
+
 // GetVersion operation middleware
 func (siw *ServerInterfaceWrapper) GetVersion(c *gin.Context) {
 
@@ -376,9 +991,21 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/v1/auth/logout", wrapper.SignOut)
 	router.DELETE(options.BaseURL+"/v1/me", wrapper.DeleteMe)
 	router.GET(options.BaseURL+"/v1/me", wrapper.GetMe)
+	router.GET(options.BaseURL+"/v1/sync/books", wrapper.PullBooks)
+	router.POST(options.BaseURL+"/v1/sync/books", wrapper.PushBooks)
+	router.GET(options.BaseURL+"/v1/sync/piles", wrapper.PullPiles)
+	router.POST(options.BaseURL+"/v1/sync/piles", wrapper.PushPiles)
+	router.GET(options.BaseURL+"/v1/sync/goals", wrapper.PullGoals)
+	router.POST(options.BaseURL+"/v1/sync/goals", wrapper.PushGoals)
+	router.GET(options.BaseURL+"/v1/sync/status-events", wrapper.PullStatusEvents)
+	router.POST(options.BaseURL+"/v1/sync/status-events", wrapper.PushStatusEvents)
+	router.GET(options.BaseURL+"/v1/sync/explore-swipes", wrapper.PullExploreSwipes)
+	router.POST(options.BaseURL+"/v1/sync/explore-swipes", wrapper.PushExploreSwipes)
 }
 
 type ProblemApplicationProblemPlusJSONResponse Problem
+
+type PushedJSONResponse PushResult
 
 type SessionJSONResponse Session
 
@@ -662,6 +1289,396 @@ func (response GetMedefaultApplicationProblemPlusJSONResponse) VisitGetMeRespons
 	return err
 }
 
+type PullBooksRequestObject struct {
+	Params PullBooksParams
+}
+
+type PullBooksResponseObject interface {
+	VisitPullBooksResponse(w http.ResponseWriter) error
+}
+
+type PullBooks200JSONResponse BookPage
+
+func (response PullBooks200JSONResponse) VisitPullBooksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PullBooksdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PullBooksdefaultApplicationProblemPlusJSONResponse) VisitPullBooksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushBooksRequestObject struct {
+	Body *PushBooksJSONRequestBody
+}
+
+type PushBooksResponseObject interface {
+	VisitPushBooksResponse(w http.ResponseWriter) error
+}
+
+type PushBooks200JSONResponse struct{ PushedJSONResponse }
+
+func (response PushBooks200JSONResponse) VisitPushBooksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PushedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushBooksdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PushBooksdefaultApplicationProblemPlusJSONResponse) VisitPushBooksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PullExploreSwipesRequestObject struct {
+	Params PullExploreSwipesParams
+}
+
+type PullExploreSwipesResponseObject interface {
+	VisitPullExploreSwipesResponse(w http.ResponseWriter) error
+}
+
+type PullExploreSwipes200JSONResponse ExploreSwipePage
+
+func (response PullExploreSwipes200JSONResponse) VisitPullExploreSwipesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PullExploreSwipesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PullExploreSwipesdefaultApplicationProblemPlusJSONResponse) VisitPullExploreSwipesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushExploreSwipesRequestObject struct {
+	Body *PushExploreSwipesJSONRequestBody
+}
+
+type PushExploreSwipesResponseObject interface {
+	VisitPushExploreSwipesResponse(w http.ResponseWriter) error
+}
+
+type PushExploreSwipes200JSONResponse struct{ PushedJSONResponse }
+
+func (response PushExploreSwipes200JSONResponse) VisitPushExploreSwipesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PushedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushExploreSwipesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PushExploreSwipesdefaultApplicationProblemPlusJSONResponse) VisitPushExploreSwipesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PullGoalsRequestObject struct {
+	Params PullGoalsParams
+}
+
+type PullGoalsResponseObject interface {
+	VisitPullGoalsResponse(w http.ResponseWriter) error
+}
+
+type PullGoals200JSONResponse GoalPage
+
+func (response PullGoals200JSONResponse) VisitPullGoalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PullGoalsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PullGoalsdefaultApplicationProblemPlusJSONResponse) VisitPullGoalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushGoalsRequestObject struct {
+	Body *PushGoalsJSONRequestBody
+}
+
+type PushGoalsResponseObject interface {
+	VisitPushGoalsResponse(w http.ResponseWriter) error
+}
+
+type PushGoals200JSONResponse struct{ PushedJSONResponse }
+
+func (response PushGoals200JSONResponse) VisitPushGoalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PushedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushGoalsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PushGoalsdefaultApplicationProblemPlusJSONResponse) VisitPushGoalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PullPilesRequestObject struct {
+	Params PullPilesParams
+}
+
+type PullPilesResponseObject interface {
+	VisitPullPilesResponse(w http.ResponseWriter) error
+}
+
+type PullPiles200JSONResponse PilePage
+
+func (response PullPiles200JSONResponse) VisitPullPilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PullPilesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PullPilesdefaultApplicationProblemPlusJSONResponse) VisitPullPilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushPilesRequestObject struct {
+	Body *PushPilesJSONRequestBody
+}
+
+type PushPilesResponseObject interface {
+	VisitPushPilesResponse(w http.ResponseWriter) error
+}
+
+type PushPiles200JSONResponse struct{ PushedJSONResponse }
+
+func (response PushPiles200JSONResponse) VisitPushPilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PushedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushPilesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PushPilesdefaultApplicationProblemPlusJSONResponse) VisitPushPilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PullStatusEventsRequestObject struct {
+	Params PullStatusEventsParams
+}
+
+type PullStatusEventsResponseObject interface {
+	VisitPullStatusEventsResponse(w http.ResponseWriter) error
+}
+
+type PullStatusEvents200JSONResponse StatusEventPage
+
+func (response PullStatusEvents200JSONResponse) VisitPullStatusEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PullStatusEventsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PullStatusEventsdefaultApplicationProblemPlusJSONResponse) VisitPullStatusEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushStatusEventsRequestObject struct {
+	Body *PushStatusEventsJSONRequestBody
+}
+
+type PushStatusEventsResponseObject interface {
+	VisitPushStatusEventsResponse(w http.ResponseWriter) error
+}
+
+type PushStatusEvents200JSONResponse struct{ PushedJSONResponse }
+
+func (response PushStatusEvents200JSONResponse) VisitPushStatusEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PushedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushStatusEventsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PushStatusEventsdefaultApplicationProblemPlusJSONResponse) VisitPushStatusEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetVersionRequestObject struct {
 }
 
@@ -709,6 +1726,36 @@ type StrictServerInterface interface {
 	// GetMe The signed-in user.
 	// (GET /v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
+	// PullBooks Rows that changed since the cursor, deleted ones included.
+	// (GET /v1/sync/books)
+	PullBooks(ctx context.Context, request PullBooksRequestObject) (PullBooksResponseObject, error)
+	// PushBooks Books that changed on this device.
+	// (POST /v1/sync/books)
+	PushBooks(ctx context.Context, request PushBooksRequestObject) (PushBooksResponseObject, error)
+	// PullExploreSwipes Rows that changed since the cursor, deleted ones included.
+	// (GET /v1/sync/explore-swipes)
+	PullExploreSwipes(ctx context.Context, request PullExploreSwipesRequestObject) (PullExploreSwipesResponseObject, error)
+	// PushExploreSwipes Swipes made on this device. The only edit is `deletedAt`, for an undo, and it is final.
+	// (POST /v1/sync/explore-swipes)
+	PushExploreSwipes(ctx context.Context, request PushExploreSwipesRequestObject) (PushExploreSwipesResponseObject, error)
+	// PullGoals Rows that changed since the cursor, deleted ones included.
+	// (GET /v1/sync/goals)
+	PullGoals(ctx context.Context, request PullGoalsRequestObject) (PullGoalsResponseObject, error)
+	// PushGoals Goals that changed on this device.
+	// (POST /v1/sync/goals)
+	PushGoals(ctx context.Context, request PushGoalsRequestObject) (PushGoalsResponseObject, error)
+	// PullPiles Rows that changed since the cursor, deleted ones included.
+	// (GET /v1/sync/piles)
+	PullPiles(ctx context.Context, request PullPilesRequestObject) (PullPilesResponseObject, error)
+	// PushPiles Piles that changed on this device.
+	// (POST /v1/sync/piles)
+	PushPiles(ctx context.Context, request PushPilesRequestObject) (PushPilesResponseObject, error)
+	// PullStatusEvents Rows that changed since the cursor, deleted ones included.
+	// (GET /v1/sync/status-events)
+	PullStatusEvents(ctx context.Context, request PullStatusEventsRequestObject) (PullStatusEventsResponseObject, error)
+	// PushStatusEvents Status changes that happened on this device. They are never edited, and an id the server already has is ignored.
+	// (POST /v1/sync/status-events)
+	PushStatusEvents(ctx context.Context, request PushStatusEventsRequestObject) (PushStatusEventsResponseObject, error)
 	// GetVersion The build that is running.
 	// (GET /version)
 	GetVersion(ctx context.Context, request GetVersionRequestObject) (GetVersionResponseObject, error)
@@ -1031,6 +2078,346 @@ func (sh *strictHandler) GetMe(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(GetMeResponseObject); ok {
 		if err := validResponse.VisitGetMeResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PullBooks operation middleware
+func (sh *strictHandler) PullBooks(ctx *gin.Context, params PullBooksParams) {
+	var request PullBooksRequestObject
+
+	request.Params = params
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.PullBooks(ctx, request.(PullBooksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PullBooks")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(PullBooksResponseObject); ok {
+		if err := validResponse.VisitPullBooksResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PushBooks operation middleware
+func (sh *strictHandler) PushBooks(ctx *gin.Context) {
+	var request PushBooksRequestObject
+
+	var body PushBooksJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.PushBooks(ctx, request.(PushBooksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PushBooks")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(PushBooksResponseObject); ok {
+		if err := validResponse.VisitPushBooksResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PullExploreSwipes operation middleware
+func (sh *strictHandler) PullExploreSwipes(ctx *gin.Context, params PullExploreSwipesParams) {
+	var request PullExploreSwipesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.PullExploreSwipes(ctx, request.(PullExploreSwipesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PullExploreSwipes")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(PullExploreSwipesResponseObject); ok {
+		if err := validResponse.VisitPullExploreSwipesResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PushExploreSwipes operation middleware
+func (sh *strictHandler) PushExploreSwipes(ctx *gin.Context) {
+	var request PushExploreSwipesRequestObject
+
+	var body PushExploreSwipesJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.PushExploreSwipes(ctx, request.(PushExploreSwipesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PushExploreSwipes")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(PushExploreSwipesResponseObject); ok {
+		if err := validResponse.VisitPushExploreSwipesResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PullGoals operation middleware
+func (sh *strictHandler) PullGoals(ctx *gin.Context, params PullGoalsParams) {
+	var request PullGoalsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.PullGoals(ctx, request.(PullGoalsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PullGoals")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(PullGoalsResponseObject); ok {
+		if err := validResponse.VisitPullGoalsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PushGoals operation middleware
+func (sh *strictHandler) PushGoals(ctx *gin.Context) {
+	var request PushGoalsRequestObject
+
+	var body PushGoalsJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.PushGoals(ctx, request.(PushGoalsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PushGoals")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(PushGoalsResponseObject); ok {
+		if err := validResponse.VisitPushGoalsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PullPiles operation middleware
+func (sh *strictHandler) PullPiles(ctx *gin.Context, params PullPilesParams) {
+	var request PullPilesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.PullPiles(ctx, request.(PullPilesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PullPiles")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(PullPilesResponseObject); ok {
+		if err := validResponse.VisitPullPilesResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PushPiles operation middleware
+func (sh *strictHandler) PushPiles(ctx *gin.Context) {
+	var request PushPilesRequestObject
+
+	var body PushPilesJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.PushPiles(ctx, request.(PushPilesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PushPiles")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(PushPilesResponseObject); ok {
+		if err := validResponse.VisitPushPilesResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PullStatusEvents operation middleware
+func (sh *strictHandler) PullStatusEvents(ctx *gin.Context, params PullStatusEventsParams) {
+	var request PullStatusEventsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.PullStatusEvents(ctx, request.(PullStatusEventsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PullStatusEvents")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(PullStatusEventsResponseObject); ok {
+		if err := validResponse.VisitPullStatusEventsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PushStatusEvents operation middleware
+func (sh *strictHandler) PushStatusEvents(ctx *gin.Context) {
+	var request PushStatusEventsRequestObject
+
+	var body PushStatusEventsJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.PushStatusEvents(ctx, request.(PushStatusEventsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PushStatusEvents")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(PushStatusEventsResponseObject); ok {
+		if err := validResponse.VisitPushStatusEventsResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

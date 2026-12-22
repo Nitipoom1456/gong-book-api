@@ -7,6 +7,7 @@ package dbgen
 import (
 	"time"
 
+	"github.com/Nitipoom1456/gong-book-api/internal/api"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -28,7 +29,7 @@ type Book struct {
 	AddedAt       time.Time
 	StartedAt     *time.Time
 	FinishedAt    *time.Time
-	PastReads     []byte
+	PastReads     []api.BookRead
 	Rating        *int16
 	Note          *string
 	SortOrder     *int32
@@ -59,6 +60,7 @@ type ExploreSwipe struct {
 	Reason        *string
 	SwipedAt      time.Time
 	ServerVersion int64
+	DeletedAt     *time.Time
 }
 
 type Goal struct {
