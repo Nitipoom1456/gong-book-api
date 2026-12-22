@@ -1,0 +1,138 @@
+package server
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
+
+	"github.com/Nitipoom1456/gong-book-api/internal/api"
+	"github.com/Nitipoom1456/gong-book-api/internal/auth"
+	"github.com/Nitipoom1456/gong-book-api/internal/entitlements"
+	"github.com/Nitipoom1456/gong-book-api/internal/platform/config"
+	"github.com/Nitipoom1456/gong-book-api/internal/platform/httpx"
+	"github.com/Nitipoom1456/gong-book-api/internal/platform/telemetry"
+)
+
+const (
+	authAttemptEvery = 2 * time.Second
+	authBurst        = 10
+	readinessTimeout = 2 * time.Second
+)
+
+type Dependencies struct {
+	Config        config.Config
+	Logger        *slog.Logger
+	Pool          *pgxpool.Pool
+	Authenticator auth.Authenticator
+	Version       api.Version
+}
+
+func New(d Dependencies) (*gin.Engine, error) {
+	engine := gin.New()
+	engine.ContextWithFallback = true
+	engine.HandleMethodNotAllowed = true
+	if err := engine.SetTrustedProxies(d.Config.TrustedProxies); err != nil {
+		return nil, err
+	}
+	engine.NoRoute(abortWith(http.StatusNotFound))
+	engine.NoMethod(abortWith(http.StatusMethodNotAllowed))
+
+	store := entitlements.NewStore(d.Pool)
+	paid := entitlements.RequirePaid(store, d.Logger)
+	engine.Use(
+		otelgin.Middleware(telemetry.ServiceName),
+		httpx.RequestID(),
+		httpx.LogRequests(d.Logger),
+		httpx.Recover(d.Logger),
+		under(httpx.LimitByIP(authAttemptEvery, authBurst), "/v1/auth/"),
+		except(auth.Require(d.Authenticator, d.Logger), "/v1/auth/"),
+		under(paid, "/v1/sync/", "/v1/uploads/"),
+	)
+
+	api.RegisterHandlersWithOptions(engine,
+		api.NewStrictHandlerWithOptions(system{d.Pool, d.Version}, nil, strictOptions(d.Logger)),
+		api.GinServerOptions{ErrorHandler: func(c *gin.Context, err error, status int) {
+			httpx.Abort(c, status, httpx.TypeBlank, err.Error())
+		}},
+	)
+	if d.Config.DevRoutes() {
+		entitlements.RegisterDevRoutes(engine, store, d.Config.DevToken, d.Logger)
+	}
+	return engine, nil
+}
+
+func under(guard gin.HandlerFunc, prefixes ...string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if hasPrefix(c.FullPath(), prefixes) {
+			guard(c)
+		}
+	}
+}
+
+func except(guard gin.HandlerFunc, prefixes ...string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if strings.HasPrefix(c.FullPath(), "/v1/") && !hasPrefix(c.FullPath(), prefixes) {
+			guard(c)
+		}
+	}
+}
+
+func hasPrefix(path string, prefixes []string) bool {
+	for _, prefix := range prefixes {
+		if strings.HasPrefix(path, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+func abortWith(status int) gin.HandlerFunc {
+	return func(c *gin.Context) { httpx.Abort(c, status, httpx.TypeBlank, "") }
+}
+
+func strictOptions(logger *slog.Logger) api.StrictGinServerOptions {
+	failed := func(c *gin.Context, err error) {
+		logger.ErrorContext(c.Request.Context(), "handler failed", slog.Any("error", err))
+		httpx.Abort(c, http.StatusInternalServerError, httpx.TypeBlank, "")
+	}
+	return api.StrictGinServerOptions{
+		RequestErrorHandlerFunc: func(c *gin.Context, err error) {
+			httpx.Abort(c, http.StatusBadRequest, httpx.TypeBlank, err.Error())
+		},
+		HandlerErrorFunc:         failed,
+		ResponseErrorHandlerFunc: failed,
+	}
+}
+
+type system struct {
+	pool    *pgxpool.Pool
+	version api.Version
+}
+
+var ok = api.StatusJSONResponse{Status: api.Ok}
+
+func (system) GetHealth(context.Context, api.GetHealthRequestObject) (api.GetHealthResponseObject, error) {
+	return api.GetHealth200JSONResponse{StatusJSONResponse: ok}, nil
+}
+
+func (s system) GetReadiness(ctx context.Context, _ api.GetReadinessRequestObject) (api.GetReadinessResponseObject, error) {
+	ping, cancel := context.WithTimeout(ctx, readinessTimeout)
+	defer cancel()
+	if err := s.pool.Ping(ping); err != nil {
+		problem := httpx.NewProblem(ctx, http.StatusServiceUnavailable, httpx.TypeBlank, "The database is not reachable.")
+		return api.GetReadiness503ApplicationProblemPlusJSONResponse{
+			ProblemApplicationProblemPlusJSONResponse: api.ProblemApplicationProblemPlusJSONResponse(problem),
+		}, nil
+	}
+	return api.GetReadiness200JSONResponse{StatusJSONResponse: ok}, nil
+}
+
+func (s system) GetVersion(context.Context, api.GetVersionRequestObject) (api.GetVersionResponseObject, error) {
+	return api.GetVersion200JSONResponse(s.version), nil
+}

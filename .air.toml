@@ -1,0 +1,10 @@
+[build]
+cmd = "go build -o ./tmp/api ./cmd/api"
+bin = "./tmp/api"
+include_ext = ["go", "sql"]
+exclude_dir = ["tmp", "bin"]
+send_interrupt = true
+kill_delay = "2s"
+
+[misc]
+clean_on_exit = true
