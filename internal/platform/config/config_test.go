@@ -12,6 +12,7 @@ func TestDevRoutes(t *testing.T) {
 		mount bool
 	}{
 		{"unset environment counts as production", map[string]string{"DEV_TOKEN": "secret"}, false},
+		{"empty environment", map[string]string{"APP_ENV": "", "DEV_TOKEN": "secret"}, false},
 		{"production", map[string]string{"APP_ENV": "production", "DEV_TOKEN": "secret"}, false},
 		{"staging without a token", map[string]string{"APP_ENV": "staging"}, false},
 		{"staging", map[string]string{"APP_ENV": "staging", "DEV_TOKEN": "secret"}, true},

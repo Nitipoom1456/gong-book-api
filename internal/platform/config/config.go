@@ -38,5 +38,5 @@ func Load() (Config, error) {
 }
 
 func (c Config) DevRoutes() bool {
-	return c.Environment != Production && c.DevToken != ""
+	return c.DevToken != "" && (c.Environment == Development || c.Environment == Staging)
 }
