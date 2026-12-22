@@ -53,6 +53,9 @@ func (s *Sessions) SignInWithApple(ctx context.Context, idToken, code string, no
 	if err != nil {
 		return Session{}, err
 	}
+	if code == "" {
+		return Session{}, fmt.Errorf("%w: the authorization code is empty", ErrInvalidToken)
+	}
 	refreshToken, err := s.apple.exchange(ctx, who.audience, code)
 	if errors.Is(err, ErrInvalidToken) {
 		return Session{}, err

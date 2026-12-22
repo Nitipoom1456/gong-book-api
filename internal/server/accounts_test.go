@@ -10,6 +10,7 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
@@ -54,6 +55,7 @@ type provider struct {
 	mu         sync.Mutex
 	exchanges  []url.Values
 	revoked    []url.Values
+	keysDown   bool
 	tokenFails int
 	revokeCode int
 }
@@ -71,6 +73,10 @@ func newProvider(t *testing.T) *provider {
 	p := &provider{t: t, key: key, appleKey: appleKey, revokeCode: http.StatusOK}
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /keys", func(w http.ResponseWriter, _ *http.Request) {
+		if p.keysDown {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		_ = json.NewEncoder(w).Encode(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: key.Public(), KeyID: "k1", Algorithm: "RS256", Use: "sig"}}})
 	})
 	routes.HandleFunc("POST /token", func(w http.ResponseWriter, r *http.Request) {
@@ -282,8 +288,13 @@ func TestSignIn(t *testing.T) {
 	if err := json.Unmarshal(me.Body.Bytes(), &user); err != nil || me.Code != http.StatusOK || user != first.User {
 		t.Errorf("/v1/me = %d %s", me.Code, me.Body)
 	}
-	if c.count("SELECT count(*) FROM sessions WHERE position($1::bytea in current_hash) > 0", []byte(first.RefreshToken)) != 0 {
-		t.Error("a refresh token is stored as it is")
+	token, err := base64.RawURLEncoding.DecodeString(first.RefreshToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash := sha256.Sum256(token[len(uuid.UUID{}):])
+	if c.count("SELECT count(*) FROM sessions WHERE current_hash = $1", hash[:]) != 1 {
+		t.Error("the refresh token is not stored as its SHA-256")
 	}
 }
 
@@ -314,6 +325,12 @@ func TestSignInRefuses(t *testing.T) {
 	t.Run("a nonce that was left out", func(t *testing.T) {
 		expectProblem(t, c.do(http.MethodPost, "/v1/auth/google", "", claims{"idToken": c.provider.google("ann"), "nonce": nil}), http.StatusUnauthorized, "about:blank")
 	})
+	t.Run("a missing Apple code", func(t *testing.T) {
+		expectProblem(t, c.appleSignIn(c.provider.apple(), ""), http.StatusUnauthorized, "about:blank")
+		if len(c.provider.exchanges) != 0 {
+			t.Error("Apple was asked about an empty code")
+		}
+	})
 	t.Run("a used Apple code", func(t *testing.T) {
 		expectProblem(t, c.appleSignIn(c.provider.apple(), "used-code"), http.StatusUnauthorized, "about:blank")
 	})
@@ -327,6 +344,16 @@ func TestSignInRefuses(t *testing.T) {
 	if users := c.count("SELECT count(*) FROM users"); users != 0 {
 		t.Errorf("%d users were created", users)
 	}
+}
+
+func TestSignInWhileTheKeysCannotBeFetched(t *testing.T) {
+	t.Parallel()
+	c := newClient(t)
+	c.provider.keysDown = true
+	expectProblem(t, c.googleSignIn(c.provider.google("ann")), http.StatusBadGateway, "about:blank")
+	expectProblem(t, c.appleSignIn(c.provider.apple(), "good-code"), http.StatusBadGateway, "about:blank")
+	c.provider.keysDown = false
+	c.session(c.googleSignIn(c.provider.google("ann")))
 }
 
 func TestProvidersThatAreNotSetUp(t *testing.T) {

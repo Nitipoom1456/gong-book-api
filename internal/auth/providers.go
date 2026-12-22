@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -17,6 +18,7 @@ const (
 	appleIssuer     = "https://appleid.apple.com"
 	googleIssuer    = "https://accounts.google.com"
 	providerTimeout = 5 * time.Second
+	keysNotFetched  = "failed to verify signature: fetching keys"
 )
 
 type Providers struct {
@@ -53,6 +55,9 @@ type identity struct {
 
 func (v *identityVerifier) verify(ctx context.Context, idToken string, nonce *string) (identity, error) {
 	token, err := v.tokens.Verify(ctx, idToken)
+	if err != nil && strings.HasPrefix(err.Error(), keysNotFetched) {
+		return identity{}, errors.Join(ErrProviderUnavailable, err)
+	}
 	if err != nil {
 		return identity{}, errors.Join(ErrInvalidToken, err)
 	}
