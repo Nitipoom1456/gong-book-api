@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
 
+	"github.com/Nitipoom1456/gong-book-api/internal/account"
 	"github.com/Nitipoom1456/gong-book-api/internal/api"
 	"github.com/Nitipoom1456/gong-book-api/internal/auth"
 	"github.com/Nitipoom1456/gong-book-api/internal/entitlements"
@@ -22,6 +24,7 @@ import (
 const (
 	authAttemptEvery = 2 * time.Second
 	authBurst        = 10
+	authBodyLimit    = 64 << 10
 	readinessTimeout = 2 * time.Second
 )
 
@@ -30,6 +33,8 @@ type Dependencies struct {
 	Logger        *slog.Logger
 	Pool          *pgxpool.Pool
 	Authenticator auth.Authenticator
+	Sessions      *auth.Sessions
+	Apple         *auth.Apple
 	Version       api.Version
 }
 
@@ -51,16 +56,24 @@ func New(d Dependencies) (*gin.Engine, error) {
 		httpx.LogRequests(d.Logger),
 		httpx.Recover(d.Logger),
 		under(httpx.LimitByIP(authAttemptEvery, authBurst), "/v1/auth/"),
+		under(httpx.LimitBody(authBodyLimit), "/v1/auth/"),
+		under(httpx.NoStore, "/v1/auth/"),
 		except(auth.Require(d.Authenticator, d.Logger), "/v1/auth/"),
 		under(paid, "/v1/sync/", "/v1/uploads/"),
 	)
 
+	routes := handlers{
+		system{d.Pool, d.Version},
+		auth.NewHandler(d.Sessions, d.Logger),
+		account.NewHandler(d.Pool, d.Apple, d.Logger),
+	}
 	api.RegisterHandlersWithOptions(engine,
-		api.NewStrictHandlerWithOptions(system{d.Pool, d.Version}, nil, strictOptions(d.Logger)),
+		api.NewStrictHandlerWithOptions(routes, nil, strictOptions(d.Logger)),
 		api.GinServerOptions{ErrorHandler: func(c *gin.Context, err error, status int) {
 			httpx.Abort(c, status, httpx.TypeBlank, err.Error())
 		}},
 	)
+	engine.POST(auth.AppleCallbackPath, auth.AppleCallback(d.Config.AndroidPackage))
 	if d.Config.DevRoutes() {
 		entitlements.RegisterDevRoutes(engine, store, d.Config.DevToken, d.Logger)
 	}
@@ -98,6 +111,10 @@ func abortWith(status int) gin.HandlerFunc {
 
 func strictOptions(logger *slog.Logger) api.StrictGinServerOptions {
 	failed := func(c *gin.Context, err error) {
+		if failure, ok := errors.AsType[*httpx.Failure](err); ok {
+			httpx.Abort(c, failure.Status, failure.Kind, failure.Detail)
+			return
+		}
 		logger.ErrorContext(c.Request.Context(), "handler failed", slog.Any("error", err))
 		httpx.Abort(c, http.StatusInternalServerError, httpx.TypeBlank, "")
 	}
@@ -108,6 +125,17 @@ func strictOptions(logger *slog.Logger) api.StrictGinServerOptions {
 		HandlerErrorFunc:         failed,
 		ResponseErrorHandlerFunc: failed,
 	}
+}
+
+type (
+	authRoutes    = auth.Handler
+	accountRoutes = account.Handler
+)
+
+type handlers struct {
+	system
+	authRoutes
+	accountRoutes
 }
 
 type system struct {

@@ -31,6 +31,20 @@ type Config struct {
 	DevToken       string      `env:"DEV_TOKEN"`
 	TrustedProxies []string    `env:"TRUSTED_PROXIES"`
 	OTLPEndpoint   string      `env:"OTEL_EXPORTER_OTLP_ENDPOINT"`
+
+	JWTSecret       string   `env:"JWT_SECRET"`
+	GoogleClientIDs []string `env:"GOOGLE_CLIENT_IDS"`
+	Apple           Apple    `envPrefix:"APPLE_"`
+	AndroidPackage  string   `env:"ANDROID_PACKAGE" envDefault:"com.filloft.gongbook"`
+}
+
+type Apple struct {
+	BundleID    string `env:"BUNDLE_ID"`
+	ServicesID  string `env:"SERVICES_ID"`
+	RedirectURL string `env:"REDIRECT_URL"`
+	TeamID      string `env:"TEAM_ID"`
+	KeyID       string `env:"KEY_ID"`
+	PrivateKey  string `env:"PRIVATE_KEY"`
 }
 
 func Load() (Config, error) {

@@ -67,12 +67,24 @@ func serve(ctx context.Context, logger *slog.Logger, settings config.Config) (er
 	}
 	defer pool.Close()
 
+	accessTokens, err := auth.NewAccessTokens(settings.JWTSecret)
+	if err != nil {
+		return err
+	}
+	apple, err := auth.NewApple(settings.Apple, auth.LiveProviders)
+	if err != nil {
+		return err
+	}
+	google := auth.NewGoogle(settings.GoogleClientIDs, auth.LiveProviders)
+
 	gin.SetMode(gin.ReleaseMode)
 	engine, err := server.New(server.Dependencies{
 		Config:        settings,
 		Logger:        logger,
 		Pool:          pool,
-		Authenticator: auth.RejectAll{},
+		Authenticator: accessTokens,
+		Sessions:      auth.NewSessions(pool, accessTokens, apple, google),
+		Apple:         apple,
 		Version:       api.Version{Version: version, Commit: commit},
 	})
 	if err != nil {
@@ -93,6 +105,8 @@ func serve(ctx context.Context, logger *slog.Logger, settings config.Config) (er
 		slog.String("environment", string(settings.Environment)),
 		slog.String("version", version),
 		slog.Bool("devRoutes", settings.DevRoutes()),
+		slog.Bool("signInWithApple", apple != nil),
+		slog.Bool("signInWithGoogle", google != nil),
 	)
 
 	select {

@@ -86,6 +86,14 @@ type Pile struct {
 	ServerVersion int64
 }
 
+type Session struct {
+	ID           uuid.UUID
+	UserID       uuid.UUID
+	CurrentHash  []byte
+	PreviousHash []byte
+	ExpiresAt    time.Time
+}
+
 type StatusEvent struct {
 	UserID        uuid.UUID
 	ID            string
@@ -97,6 +105,10 @@ type StatusEvent struct {
 }
 
 type User struct {
-	ID        uuid.UUID
-	CreatedAt time.Time
+	ID                uuid.UUID
+	CreatedAt         time.Time
+	Provider          string
+	Subject           string
+	AppleClientID     *string
+	AppleRefreshToken *string
 }

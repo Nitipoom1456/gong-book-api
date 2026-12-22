@@ -43,7 +43,7 @@ func New(t *testing.T) *pgxpool.Pool {
 func NewUser(ctx context.Context, t *testing.T, pool *pgxpool.Pool) uuid.UUID {
 	t.Helper()
 	id := uuid.Must(uuid.NewV7())
-	if _, err := pool.Exec(ctx, "INSERT INTO users (id) VALUES ($1)", id); err != nil {
+	if _, err := pool.Exec(ctx, "INSERT INTO users (id, provider, subject) VALUES ($1, 'google', $2)", id, id.String()); err != nil {
 		t.Fatal(err)
 	}
 	return id
