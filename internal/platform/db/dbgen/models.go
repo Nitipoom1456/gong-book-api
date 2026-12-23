@@ -43,6 +43,7 @@ type Book struct {
 	DeletedAt     *time.Time
 	ServerVersion int64
 	CoverPhotoKey *string
+	SpineFinish   *string
 }
 
 type Bookstore struct {
@@ -98,6 +99,7 @@ type Pile struct {
 	UpdatedAt     time.Time
 	DeletedAt     *time.Time
 	ServerVersion int64
+	SpineFinish   *string
 }
 
 type Session struct {
