@@ -21,12 +21,17 @@ func (q *Queries) DeleteUser(ctx context.Context, userID uuid.UUID) error {
 }
 
 const findOrCreateUser = `-- name: FindOrCreateUser :one
-INSERT INTO users (id, provider, subject, apple_client_id, apple_refresh_token)
-VALUES ($1, $2, $3, $4, $5)
-ON CONFLICT (provider, subject) DO UPDATE SET
-    apple_client_id = excluded.apple_client_id,
-    apple_refresh_token = excluded.apple_refresh_token
-RETURNING id
+WITH signed_in AS (
+    INSERT INTO sign_ins (user_id, provider, subject, apple_client_id, apple_refresh_token)
+    VALUES ($1, $2, $3, $4, $5)
+    ON CONFLICT (provider, subject) DO UPDATE SET
+        apple_client_id = excluded.apple_client_id,
+        apple_refresh_token = excluded.apple_refresh_token
+    RETURNING user_id
+), created AS (
+    INSERT INTO users (id) SELECT user_id FROM signed_in WHERE user_id = $1
+)
+SELECT user_id FROM signed_in
 `
 
 type FindOrCreateUserParams struct {
@@ -45,26 +50,7 @@ func (q *Queries) FindOrCreateUser(ctx context.Context, arg FindOrCreateUserPara
 		arg.AppleClientID,
 		arg.AppleRefreshToken,
 	)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
-}
-
-const getUser = `-- name: GetUser :one
-SELECT id, created_at, provider, subject, apple_client_id, apple_refresh_token, purged_before FROM users WHERE id = $1
-`
-
-func (q *Queries) GetUser(ctx context.Context, userID uuid.UUID) (User, error) {
-	row := q.db.QueryRow(ctx, getUser, userID)
-	var i User
-	err := row.Scan(
-		&i.ID,
-		&i.CreatedAt,
-		&i.Provider,
-		&i.Subject,
-		&i.AppleClientID,
-		&i.AppleRefreshToken,
-		&i.PurgedBefore,
-	)
-	return i, err
+	var user_id uuid.UUID
+	err := row.Scan(&user_id)
+	return user_id, err
 }

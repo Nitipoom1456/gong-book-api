@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Gong Book API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     The contract between the Gong Book app and its server.
 
@@ -131,11 +131,7 @@ paths:
       summary: The signed-in user.
       responses:
         "200":
-          description: The signed-in user.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/User"
+          $ref: "#/components/responses/User"
         default:
           $ref: "#/components/responses/Problem"
     delete:
@@ -145,6 +141,46 @@ paths:
       responses:
         "204":
           description: The account is gone.
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/me/sign-ins/apple:
+    post:
+      operationId: linkApple
+      tags: [account]
+      summary: Add Sign in with Apple to this account.
+      description: |
+        From then on both ways of signing in reach this account. An account has at most one of each. Linking the same one
+        again changes nothing.
+
+        Answers 409 and changes nothing with the type `sign-ins/taken` when it already has an account of its own, or
+        `sign-ins/already-linked` when this account has another one from the same provider. Answers 422 when the
+        provider's token or code is not valid: a 401 is only about the bearer token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppleSignIn"
+      responses:
+        "200":
+          $ref: "#/components/responses/User"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/me/sign-ins/google:
+    post:
+      operationId: linkGoogle
+      tags: [account]
+      summary: Add Google to this account.
+      description: Works like `/v1/me/sign-ins/apple`, with the same errors.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleSignIn"
+      responses:
+        "200":
+          $ref: "#/components/responses/User"
         default:
           $ref: "#/components/responses/Problem"
   /v1/me/entitlements/refresh:
@@ -450,6 +486,12 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Session"
+    User:
+      description: The signed-in user.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/User"
     Pushed:
       description: The rows are saved, or the server already had something newer.
       content:
@@ -521,14 +563,19 @@ components:
           $ref: "#/components/schemas/User"
     User:
       type: object
-      required: [id, provider]
+      required: [id, providers]
       properties:
         id:
           type: string
           format: uuid
-        provider:
-          type: string
-          enum: [apple, google]
+        providers:
+          type: array
+          description: Every way of signing in to this account, at least one.
+          items:
+            $ref: "#/components/schemas/SignInProvider"
+    SignInProvider:
+      type: string
+      enum: [apple, google]
     Problem:
       type: object
       required: [type, title, status, detail, requestId]

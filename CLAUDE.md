@@ -21,7 +21,9 @@ The server for the Gong Book app. Tickets are in the Linear project **Gong Book*
 
 ## Accounts
 
-- A user is a provider and its `sub`. Never match on email, and never store one: Apple may hide it.
+- A sign-in is a provider and its `sub`, one row of `sign_ins`. An account has at least one, and at most one per provider. Never match on email, and never store one: Apple may hide it.
+- Linking adds a sign-in to the account of the bearer token, and never moves one or merges two accounts: a sign-in that has an account is refused (`sign-ins/taken`), and so is a second one from the same provider (`sign-ins/already-linked`). Look for what is in the way before exchanging Apple's code, which works only once, so a retry after a lost answer still gets 200.
+- On a route with a bearer token, a bad provider token is a 422. The app takes a 401 as an expired access token and sends the request again.
 - A session is one row per device holding hashes of its current and previous refresh token. The previous one still works until the current one is used, because a phone can lose the answer. Any other token for that session ends it.
 - Deleting an account deletes the `users` row, and every table with a `user_id` follows through `ON DELETE CASCADE`. Add a new one to `ownedTables` in `migrate_test.go`. Files in object storage do not follow: `internal/account` deletes the user's folder before the row, and keeps the account when that fails, so it can be tried again.
 - Tests never call Apple or Google. `accounts_test.go` has a stand-in for both.
