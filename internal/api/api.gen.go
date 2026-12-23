@@ -256,6 +256,38 @@ type BookRead struct {
 // BookStatus defines model for BookStatus.
 type BookStatus string
 
+// Bookstore To build a link, fill `isbnUrl` when the book has an ISBN and the store has that template, otherwise `textUrl`.
+// Percent-encode every value on its own before putting it in. When `affiliateUrl` is not null, percent-encode the
+// whole finished link once more, put it in place of `{url}`, and open that instead.
+type Bookstore struct {
+	// AffiliateURL HTTPS, with `{url}`. Null when the store needs no redirect.
+	//
+	// Examples: https://go.store.example/redirect?to={url}&affiliate=our-id
+	AffiliateURL *string `json:"affiliateUrl"`
+	ID           string  `json:"id"`
+
+	// IsbnURL HTTPS, with `{isbn}`, digits only. Null when the store cannot search by ISBN.
+	//
+	// Examples: https://store.example/a/our-id/{isbn}
+	IsbnURL *string `json:"isbnUrl"`
+	Name    string  `json:"name"`
+
+	// Region Where the store sells. More may come, so leave out a store whose region the app does not know.
+	//
+	// Examples: thailand, global
+	Region string `json:"region"`
+
+	// TextURL HTTPS, with `{title}` and maybe `{author}`, the first author or empty.
+	//
+	// Examples: https://store.example/search?q={title}%20{author}&tag=our-id
+	TextURL string `json:"textUrl"`
+}
+
+// BookstoreList defines model for BookstoreList.
+type BookstoreList struct {
+	Items []Bookstore `json:"items"`
+}
+
 // DownloadLink defines model for DownloadLink.
 type DownloadLink struct {
 	// ExpiresAt RFC 3339, UTC, millisecond precision.
@@ -646,6 +678,9 @@ type ServerInterface interface {
 	// RefreshSession Swap a refresh token for a new pair.
 	// (POST /v1/auth/refresh)
 	RefreshSession(c *gin.Context)
+	// ListBookstores The bookstores that "Buy online" offers, in order.
+	// (GET /v1/config/stores)
+	ListBookstores(c *gin.Context)
 	// DeleteMe Delete the account and everything it owns, for good.
 	// (DELETE /v1/me)
 	DeleteMe(c *gin.Context)
@@ -787,6 +822,19 @@ func (siw *ServerInterfaceWrapper) RefreshSession(c *gin.Context) {
 	}
 
 	siw.Handler.RefreshSession(c)
+}
+
+// ListBookstores operation middleware
+func (siw *ServerInterfaceWrapper) ListBookstores(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListBookstores(c)
 }
 
 // DeleteMe operation middleware
@@ -1238,6 +1286,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/v1/sync/explore-swipes", wrapper.PushExploreSwipes)
 	router.GET(options.BaseURL+"/v1/uploads/covers", wrapper.GetUpload)
 	router.POST(options.BaseURL+"/v1/uploads/covers", wrapper.CreateUpload)
+	router.GET(options.BaseURL+"/v1/config/stores", wrapper.ListBookstores)
 }
 
 type ProblemApplicationProblemPlusJSONResponse Problem
@@ -1447,6 +1496,44 @@ type RefreshSessiondefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response RefreshSessiondefaultApplicationProblemPlusJSONResponse) VisitRefreshSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBookstoresRequestObject struct {
+}
+
+type ListBookstoresResponseObject interface {
+	VisitListBookstoresResponse(w http.ResponseWriter) error
+}
+
+type ListBookstores200JSONResponse BookstoreList
+
+func (response ListBookstores200JSONResponse) VisitListBookstoresResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBookstoresdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListBookstoresdefaultApplicationProblemPlusJSONResponse) VisitListBookstoresResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -2153,6 +2240,9 @@ type StrictServerInterface interface {
 	// RefreshSession Swap a refresh token for a new pair.
 	// (POST /v1/auth/refresh)
 	RefreshSession(ctx context.Context, request RefreshSessionRequestObject) (RefreshSessionResponseObject, error)
+	// ListBookstores The bookstores that "Buy online" offers, in order.
+	// (GET /v1/config/stores)
+	ListBookstores(ctx context.Context, request ListBookstoresRequestObject) (ListBookstoresResponseObject, error)
 	// DeleteMe Delete the account and everything it owns, for good.
 	// (DELETE /v1/me)
 	DeleteMe(ctx context.Context, request DeleteMeRequestObject) (DeleteMeResponseObject, error)
@@ -2478,6 +2568,30 @@ func (sh *strictHandler) RefreshSession(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(RefreshSessionResponseObject); ok {
 		if err := validResponse.VisitRefreshSessionResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListBookstores operation middleware
+func (sh *strictHandler) ListBookstores(ctx *gin.Context) {
+	var request ListBookstoresRequestObject
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.ListBookstores(ctx, request.(ListBookstoresRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListBookstores")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ListBookstoresResponseObject); ok {
+		if err := validResponse.VisitListBookstoresResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

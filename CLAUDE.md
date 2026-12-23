@@ -16,7 +16,7 @@ The server for the Gong Book app. Tickets are in the Linear project **Gong Book*
 
 `internal/server` decides them by path, so a new route is covered without doing anything:
 
-- Everything under `/v1/` needs a bearer token, except `/v1/auth/`, which is rate-limited by IP instead, and RevenueCat's webhook, which has a secret of its own.
+- Everything under `/v1/` needs a bearer token, except `/v1/auth/` and `/v1/config/`, which are rate-limited by IP instead, and RevenueCat's webhook, which has a secret of its own.
 - `/v1/sync/` and `/v1/uploads/` also need the lifetime entitlement. That check reads only the `entitlements` table.
 
 ## Accounts
@@ -36,6 +36,13 @@ The server for the Gong Book app. Tickets are in the Linear project **Gong Book*
 - A user this server does not know is skipped before asking, because asking creates a customer in RevenueCat.
 - Tests never call RevenueCat. `purchases_test.go` has a stand-in.
 
+## Bookstores
+
+- Free users read `/v1/config/stores` without an account, so nothing there may depend on who is asking.
+- Read the table on every request: the owner turns a store off with SQL and expects it to be gone at once.
+- When the database fails, answer 500, never an empty list. The app takes an empty list as "no stores".
+- Never write an affiliate id into this public repository. The `CHECK`s of `bookstores` guard the templates, because nothing else sees an edit made with SQL.
+
 ## Photos
 
 - The API never touches a photo. It signs links, and the storage enforces the type and the size because both are in the signature.
@@ -46,7 +53,7 @@ The server for the Gong Book app. Tickets are in the Linear project **Gong Book*
 ## Data
 
 - A synced row's key is `(user_id, id)`, never `id` alone: every user has piles called `main` and `wishlist`. Ids are text made on the device.
-- Every query filters on `@user_id`, and an upsert names `(user_id, id)` as its conflict target. `queries/scope_test.go` fails otherwise. Its short list of exceptions is for sign-in, where the user is not known yet.
+- Every query filters on `@user_id`, and an upsert names `(user_id, id)` as its conflict target. `queries/scope_test.go` fails otherwise. Its short list of exceptions is for sign-in, where the user is not known yet, for `purge`, which goes through all users, and for tables that belong to nobody, such as `bookstores`.
 - Every write to a synced row sets `server_version = nextval('server_version_seq')` again.
 - No foreign keys between synced tables: rows arrive in any order. Only `user_id` references `users`, with `ON DELETE CASCADE`.
 - Apart from deleting an account, only `purge` deletes a synced row for good. It raises `users.purged_before` to the newest version it removed, and a pull from an older cursor answers 410 `sync/cursor-expired`. Two rules keep up-to-date devices away from it: the last page moves the cursor to the newest version of any table, and `full=true` lets the pages of a pull from 0 through. A pull reads all of that in one snapshot.

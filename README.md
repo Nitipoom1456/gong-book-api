@@ -1,6 +1,6 @@
 # Gong Book API
 
-The server behind [Gong Book](https://github.com/Nitipoom1456/book-shelved): accounts and sync for people who bought the lifetime unlock. The free app never talks to it.
+The server behind [Gong Book](https://github.com/Nitipoom1456/book-shelved): accounts and sync for people who bought the lifetime unlock. The free app only asks it for the list of bookstores.
 
 Go, Gin, Postgres 17. The contract comes first: [`api/openapi.yaml`](api/openapi.yaml) is written by hand and the server types are generated from it.
 
@@ -52,7 +52,7 @@ curl localhost:8080/readyz
 3. Create a key with Sign in with Apple. Its ID is `APPLE_KEY_ID` and the content of the `.p8` file is `APPLE_PRIVATE_KEY` (line breaks may be written as `\n`).
 4. `APPLE_TEAM_ID` is at the top right of the account page.
 
-Someone who signs in with Apple on one device and Google on another gets two accounts, unless they first add the second one to their account (`POST /v1/me/sign-ins/apple` or `/google`). When the second one already has an account, the server refuses. The way out is to keep the account with the books or Lifetime, delete the other one, and link from the one that is left.
+Someone who signs in with Apple on one device and Google on another gets two accounts, unless they first add the second one to their account (`POST /v1/me/sign-ins/apple` or `/google`). When the second one already has an account, the server refuses. The way out is to keep the account with Lifetime, delete the other one, and link from the one that is left.
 
 ## Purchases
 
@@ -111,6 +111,37 @@ Another device asks `GET /v1/uploads/covers?key=` for a link to read the photo. 
 
 Before using a new storage provider, check that it refuses a file larger than the one announced.
 
+## Bookstores
+
+`GET /v1/config/stores` answers the stores that "Buy online" shows, and needs no account. The server reads the table `bookstores` every time, so an edit counts from the next answer on. The list replaces the one built into the app, which stays for when the server cannot be reached.
+
+The migration puts in the same six stores the app has, with plain links. This repository is public, so **affiliate ids go into the database and never into a migration, a test or an example**.
+
+```sql
+-- turn a store off, or on again with true
+UPDATE bookstores SET enabled = false WHERE id = 'naiin';
+
+-- a store that wants the id in its own link
+UPDATE bookstores SET
+    text_url = 'https://www.amazon.com/s?k={title}%20{author}&i=stripbooks&tag=<id>',
+    isbn_url = 'https://www.amazon.com/s?k={isbn}&i=stripbooks&tag=<id>'
+WHERE id = 'amazon';
+
+-- a store or a network that redirects: {url} becomes the whole link to the store, percent-encoded
+UPDATE bookstores SET affiliate_url = 'https://s.shopee.co.th/an_redir?origin_link={url}&affiliate_id=<id>'
+WHERE id = 'shopee-th';
+```
+
+| Column | |
+| --- | --- |
+| `text_url` | Required. Must hold `{title}`, may hold `{author}` |
+| `isbn_url` | Must hold `{isbn}`. `NULL` when the store cannot search by ISBN |
+| `affiliate_url` | Must hold `{url}`. `NULL` when there is no redirect |
+| `region` | `thailand` or `global` |
+| `sort_order` | Lowest first |
+
+The database refuses a link that is not HTTPS or has the wrong slots. It cannot tell whether an id is right, so after a change open one link from the app and check that the click shows up in the program's report.
+
 ## Deploy
 
 The image has three commands:
@@ -146,6 +177,7 @@ internal/
   api/                 generated from openapi.yaml
   account/             the signed-in user, and deleting them
   auth/                who is calling: Apple, Google, sessions and tokens
+  bookstores/          the stores "Buy online" shows
   entitlements/        who has paid: RevenueCat and the paid routes
   purge/               the daily clean-up
   sync/                push and pull for the five synced tables
@@ -156,4 +188,4 @@ migrations/            goose
 queries/               sqlc
 ```
 
-`config` and `devices` join `internal/` with the cards that need them.
+`devices` joins `internal/` with the card that needs it.

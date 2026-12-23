@@ -24,7 +24,7 @@ func TestMigrationsGoUpDownAndUpAgain(t *testing.T) {
 	}
 	defer pool.Close()
 
-	want := append([]string{"users"}, ownedTables...)
+	want := append([]string{"bookstores", "users"}, ownedTables...)
 	slices.Sort(want)
 
 	for range 2 {
