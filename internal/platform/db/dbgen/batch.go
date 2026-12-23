@@ -24,13 +24,13 @@ const pushBooks = `-- name: PushBooks :batchexec
 INSERT INTO books AS kept (
     user_id, id, pile_id, title, authors, categories, status, isbn, google_books_id, page_count, cover_url,
     price_paid, purchased_at, added_at, started_at, finished_at, past_reads, rating, note, sort_order,
-    height_mm, width_mm, thickness_mm, size_class, spine_color, spine_photo_key, cover_photo_key, updated_at,
-    deleted_at
+    height_mm, width_mm, thickness_mm, size_class, spine_color, spine_photo_key, cover_photo_key, spine_finish,
+    updated_at, deleted_at
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
     $12, $13, $14, $15, $16, $17, $18, $19, $20,
     $21, $22, $23, $24, $25, $26, $27, $28,
-    $29
+    $29, $30
 )
 ON CONFLICT (user_id, id) DO UPDATE SET
     pile_id = excluded.pile_id,
@@ -58,6 +58,7 @@ ON CONFLICT (user_id, id) DO UPDATE SET
     spine_color = excluded.spine_color,
     spine_photo_key = excluded.spine_photo_key,
     cover_photo_key = excluded.cover_photo_key,
+    spine_finish = excluded.spine_finish,
     updated_at = excluded.updated_at,
     deleted_at = excluded.deleted_at,
     server_version = nextval('server_version_seq')
@@ -98,6 +99,7 @@ type PushBooksParams struct {
 	SpineColor    *int64
 	SpinePhotoKey *string
 	CoverPhotoKey *string
+	SpineFinish   *string
 	UpdatedAt     time.Time
 	DeletedAt     *time.Time
 }
@@ -133,6 +135,7 @@ func (q *Queries) PushBooks(ctx context.Context, arg []PushBooksParams) *PushBoo
 			a.SpineColor,
 			a.SpinePhotoKey,
 			a.CoverPhotoKey,
+			a.SpineFinish,
 			a.UpdatedAt,
 			a.DeletedAt,
 		}
@@ -303,13 +306,17 @@ func (b *PushGoalsBatchResults) Close() error {
 }
 
 const pushPiles = `-- name: PushPiles :batchexec
-INSERT INTO piles AS kept (user_id, id, name, kind, order_mode, sort_order, created_at, updated_at, deleted_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO piles AS kept (
+    user_id, id, name, kind, order_mode, sort_order, spine_finish, created_at, updated_at, deleted_at
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+)
 ON CONFLICT (user_id, id) DO UPDATE SET
     name = excluded.name,
     kind = excluded.kind,
     order_mode = excluded.order_mode,
     sort_order = excluded.sort_order,
+    spine_finish = excluded.spine_finish,
     created_at = excluded.created_at,
     updated_at = excluded.updated_at,
     deleted_at = excluded.deleted_at,
@@ -324,15 +331,16 @@ type PushPilesBatchResults struct {
 }
 
 type PushPilesParams struct {
-	UserID    uuid.UUID
-	ID        string
-	Name      string
-	Kind      string
-	OrderMode string
-	SortOrder int32
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	DeletedAt *time.Time
+	UserID      uuid.UUID
+	ID          string
+	Name        string
+	Kind        string
+	OrderMode   string
+	SortOrder   int32
+	SpineFinish *string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	DeletedAt   *time.Time
 }
 
 func (q *Queries) PushPiles(ctx context.Context, arg []PushPilesParams) *PushPilesBatchResults {
@@ -345,6 +353,7 @@ func (q *Queries) PushPiles(ctx context.Context, arg []PushPilesParams) *PushPil
 			a.Kind,
 			a.OrderMode,
 			a.SortOrder,
+			a.SpineFinish,
 			a.CreatedAt,
 			a.UpdatedAt,
 			a.DeletedAt,

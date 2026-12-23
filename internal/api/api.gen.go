@@ -222,6 +222,10 @@ type Book struct {
 	// SpineColor ARGB in 32 bits.
 	SpineColor *int64 `json:"spineColor"`
 
+	// SpineFinish One of `plain`, `cloth`, `leather`, `foil` and `hardcover`. `null` follows the
+	// `spineFinish` of the pile.
+	SpineFinish *string `json:"spineFinish"`
+
 	// SpinePhotoKey The `key` of an uploaded photo of the spine.
 	SpinePhotoKey *string    `json:"spinePhotoKey"`
 	StartedAt     *Timestamp `json:"startedAt"`
@@ -390,6 +394,10 @@ type Pile struct {
 	Name      string        `json:"name"`
 	OrderMode PileOrderMode `json:"orderMode"`
 	SortOrder int32         `json:"sortOrder"`
+
+	// SpineFinish The finish of every book in the pile without one of its own: `plain`, `cloth`,
+	// `leather`, `foil` or `hardcover`. `null` is plain.
+	SpineFinish *string `json:"spineFinish"`
 
 	// UpdatedAt When the row was last edited, by the clock of the device. Always later than the value it replaces, even when that clock runs behind.
 	UpdatedAt Timestamp `json:"updatedAt"`

@@ -94,7 +94,7 @@ func bookParams(userID uuid.UUID, b api.Book) dbgen.PushBooksParams {
 		StartedAt: b.StartedAt, FinishedAt: b.FinishedAt, PastReads: inMilliseconds(b.PastReads), Rating: b.Rating,
 		Note: b.Note, SortOrder: b.SortOrder, HeightMm: b.HeightMm, WidthMm: b.WidthMm, ThicknessMm: b.ThicknessMm,
 		SizeClass: b.SizeClass, SpineColor: b.SpineColor, SpinePhotoKey: b.SpinePhotoKey,
-		CoverPhotoKey: b.CoverPhotoKey, UpdatedAt: b.UpdatedAt, DeletedAt: b.DeletedAt,
+		CoverPhotoKey: b.CoverPhotoKey, SpineFinish: b.SpineFinish, UpdatedAt: b.UpdatedAt, DeletedAt: b.DeletedAt,
 	}
 }
 
@@ -106,7 +106,7 @@ func bookItem(b dbgen.Book) (api.Book, int64) {
 		StartedAt: b.StartedAt, FinishedAt: b.FinishedAt, PastReads: b.PastReads, Rating: b.Rating,
 		Note: b.Note, SortOrder: b.SortOrder, HeightMm: b.HeightMm, WidthMm: b.WidthMm, ThicknessMm: b.ThicknessMm,
 		SizeClass: b.SizeClass, SpineColor: b.SpineColor, SpinePhotoKey: b.SpinePhotoKey,
-		CoverPhotoKey: b.CoverPhotoKey, UpdatedAt: b.UpdatedAt, DeletedAt: b.DeletedAt,
+		CoverPhotoKey: b.CoverPhotoKey, SpineFinish: b.SpineFinish, UpdatedAt: b.UpdatedAt, DeletedAt: b.DeletedAt,
 	}, b.ServerVersion
 }
 
@@ -136,14 +136,14 @@ func utcMilliseconds(at *time.Time) *time.Time {
 func pileParams(userID uuid.UUID, p api.Pile) dbgen.PushPilesParams {
 	return dbgen.PushPilesParams{
 		UserID: userID, ID: p.ID, Name: p.Name, Kind: string(p.Kind), OrderMode: string(p.OrderMode),
-		SortOrder: p.SortOrder, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt, DeletedAt: p.DeletedAt,
+		SortOrder: p.SortOrder, SpineFinish: p.SpineFinish, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt, DeletedAt: p.DeletedAt,
 	}
 }
 
 func pileItem(p dbgen.Pile) (api.Pile, int64) {
 	return api.Pile{
 		ID: p.ID, Name: p.Name, Kind: api.PileKind(p.Kind), OrderMode: api.PileOrderMode(p.OrderMode),
-		SortOrder: p.SortOrder, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt, DeletedAt: p.DeletedAt,
+		SortOrder: p.SortOrder, SpineFinish: p.SpineFinish, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt, DeletedAt: p.DeletedAt,
 	}, p.ServerVersion
 }
 

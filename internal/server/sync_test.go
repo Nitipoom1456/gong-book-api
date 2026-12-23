@@ -39,11 +39,11 @@ var fullRows = map[string]row{
 		"pastReads": []any{row{"startedAt": nil, "finishedAt": monday, "returnedAt": tuesday}},
 		"rating":    5.0, "note": "ร้องไห้ตอนจบ", "sortOrder": 3.0, "heightMm": 210.0, "widthMm": 145.0, "thicknessMm": 42.5,
 		"sizeClass": "a5", "spineColor": 4293309245.0, "spinePhotoKey": "u1/spine.jpg", "coverPhotoKey": "u1/cover.jpg",
-		"updatedAt": tuesday, "deletedAt": nil,
+		"spineFinish": "leather", "updatedAt": tuesday, "deletedAt": nil,
 	},
 	"piles": {
 		"id": "main", "name": "กองหลัก", "kind": "dong", "orderMode": "custom", "sortOrder": 0.0,
-		"createdAt": monday, "updatedAt": tuesday, "deletedAt": nil,
+		"spineFinish": "foil", "createdAt": monday, "updatedAt": tuesday, "deletedAt": nil,
 	},
 	"goals": {
 		"id": "g1", "targetKind": "height_cm", "targetValue": 30.5, "dueOn": "2027-06-01",
@@ -203,6 +203,18 @@ func TestSync(t *testing.T) {
 			page := d.pull(entity, created, 10)
 			if len(page.Items) != 1 || !reflect.DeepEqual(page.Items[0], deleted) {
 				t.Errorf("a device that is behind pulls %v, want the deleted row", page.Items)
+			}
+		})
+	}
+
+	for _, entity := range []string{"books", "piles"} {
+		t.Run("a later edit of "+entity+" takes the spine finish off", func(t *testing.T) {
+			d := server.device(t)
+			d.push(entity, fullRows[entity])
+			plain := with(fullRows[entity], row{"spineFinish": nil, "updatedAt": wednesday})
+			d.push(entity, plain)
+			if got := d.only(entity); !reflect.DeepEqual(got, plain) {
+				t.Errorf("pulled %v, want %v", got, plain)
 			}
 		})
 	}

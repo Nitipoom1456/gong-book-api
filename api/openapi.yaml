@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Gong Book API
-  version: 0.8.0
+  version: 0.9.0
   description: |
     The contract between the Gong Book app and its server.
 
@@ -755,6 +755,7 @@ components:
             - sizeClass
             - spineColor
             - spinePhotoKey
+            - spineFinish
           properties:
             pileId:
               type: string
@@ -836,6 +837,11 @@ components:
             spinePhotoKey:
               type: [string, "null"]
               description: The `key` of an uploaded photo of the spine.
+            spineFinish:
+              type: [string, "null"]
+              description: |
+                One of `plain`, `cloth`, `leather`, `foil` and `hardcover`. `null` follows the
+                `spineFinish` of the pile.
     BookRead:
       type: object
       required: [startedAt, finishedAt, returnedAt]
@@ -860,7 +866,7 @@ components:
       allOf:
         - $ref: "#/components/schemas/SyncFields"
         - type: object
-          required: [name, kind, orderMode, sortOrder, createdAt]
+          required: [name, kind, orderMode, sortOrder, spineFinish, createdAt]
           properties:
             name:
               type: string
@@ -871,6 +877,11 @@ components:
             sortOrder:
               type: integer
               format: int32
+            spineFinish:
+              type: [string, "null"]
+              description: |
+                The finish of every book in the pile without one of its own: `plain`, `cloth`,
+                `leather`, `foil` or `hardcover`. `null` is plain.
             createdAt:
               $ref: "#/components/schemas/Timestamp"
     GoalTargetKind:
