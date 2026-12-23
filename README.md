@@ -113,7 +113,7 @@ Before using a new storage provider, check that it refuses a file larger than th
 
 ## Bookstores
 
-`GET /v1/config/stores` answers the stores that "Buy online" shows, and needs no account. The server reads the table `bookstores` every time, so an edit counts from the next answer on. The list replaces the one built into the app, which stays for when the server cannot be reached.
+`GET /v1/config/stores` answers the stores that "Buy online" shows, and needs no account. The server reads the table `bookstores` every time, so an edit counts from the next answer on. The list replaces the one built into the app. When the server cannot be reached the app keeps the last list it got, and falls back to its own only when it has never had an answer.
 
 The migration puts in the same six stores the app has, with plain links. This repository is public, so **affiliate ids go into the database and never into a migration, a test or an example**.
 
