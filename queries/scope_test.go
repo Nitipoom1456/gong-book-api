@@ -11,12 +11,12 @@ import (
 
 var (
 	queryName      = regexp.MustCompile(`(?m)^-- name: (\w+).*$`)
-	scopedRead     = regexp.MustCompile(`\bWHERE\b[^;]*\buser_id = @user_id\b|\bFROM users WHERE id = @user_id\b`)
+	scopedRead     = regexp.MustCompile(`\bWHERE\b[^;]*\buser_id = @user_id\b|\bFROM users WHERE id = @user_id\b|\bUPDATE users SET [^;]* WHERE id = @user_id\b`)
 	scopedInsert   = regexp.MustCompile(`^INSERT INTO \w+ (?:AS \w+ )?\([^)]*\buser_id\b[^)]*\)[^;]*@user_id\b`)
 	conflictTarget = regexp.MustCompile(`\bON CONFLICT\b\s*(\([^)]*\))?`)
 )
 
-var worksBeforeTheUserIsKnown = []string{"FindOrCreateUser", "RotateSession", "EndSession"}
+var worksWithoutOneUser = []string{"FindOrCreateUser", "RotateSession", "EndSession", "ListUsers"}
 
 func scoped(statement string) bool {
 	if strings.HasPrefix(statement, "INSERT") {
@@ -43,7 +43,7 @@ func TestEveryQueryIsScopedToOneUser(t *testing.T) {
 			t.Errorf("%s has no named queries", file)
 		}
 		for i, statement := range statements {
-			if !scoped(strings.TrimSpace(statement)) && !slices.Contains(worksBeforeTheUserIsKnown, names[i][1]) {
+			if !scoped(strings.TrimSpace(statement)) && !slices.Contains(worksWithoutOneUser, names[i][1]) {
 				t.Errorf("%s: %s is not scoped to @user_id", file, names[i][1])
 			}
 		}
@@ -60,6 +60,8 @@ func TestScopedCatchesUnscopedQueries(t *testing.T) {
 		"DELETE FROM books WHERE id = @id;":                                                                 false,
 		"UPDATE books SET title = @title WHERE user_id = @user_id;":                                         true,
 		"UPDATE books SET user_id = @user_id WHERE id = @id;":                                               false,
+		"UPDATE users SET purged_before = 1 WHERE id = @user_id;":                                           true,
+		"UPDATE users SET purged_before = 1;":                                                               false,
 		"INSERT INTO books (id) VALUES (@id);":                                                              false,
 		"INSERT INTO books (user_id, id) VALUES (@user_id, @id);":                                           true,
 		"INSERT INTO books (user_id, id) VALUES (@user_id, @id) ON CONFLICT (id) DO NOTHING;":               false,

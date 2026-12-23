@@ -87,6 +87,8 @@ type page[Item any] struct {
 	NextCursor int64
 }
 
+const TypeCursorExpired = "sync/cursor-expired"
+
 type pullParams struct {
 	UserID uuid.UUID
 	After  int64
@@ -95,9 +97,11 @@ type pullParams struct {
 
 func pull[Row, Item any](
 	ctx context.Context,
+	pool *pgxpool.Pool,
 	cursor *api.PullCursor,
 	limit *api.PullLimit,
-	read func(context.Context, pullParams) ([]Row, error),
+	full *api.PullFull,
+	read func(*dbgen.Queries, context.Context, pullParams) ([]Row, error),
 	item func(Row) (Item, int64),
 ) (page[Item], error) {
 	userID, ok := auth.UserID(ctx)
@@ -109,7 +113,26 @@ func pull[Row, Item any](
 		return page[Item]{}, httpx.Fail(http.StatusBadRequest,
 			fmt.Sprintf("The cursor starts at 0 and the limit is 1 to %d.", maxPull))
 	}
-	rows, err := read(ctx, pullParams{UserID: userID, After: after, Rows: int32(size) + 1})
+	params := pullParams{UserID: userID, After: after, Rows: int32(size) + 1}
+	var rows []Row
+	var purgedBefore, latest int64
+	snapshot := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+	err := pgx.BeginTxFunc(ctx, pool, snapshot, func(tx pgx.Tx) (err error) {
+		queries := dbgen.New(tx)
+		if purgedBefore, err = queries.PurgedBefore(ctx, userID); errors.Is(err, pgx.ErrNoRows) {
+			return httpx.Fail(http.StatusUnauthorized, "This account was deleted.")
+		} else if err != nil {
+			return err
+		}
+		if after > 0 && after < purgedBefore && !valueOr(full, false) {
+			return httpx.FailAs(http.StatusGone, TypeCursorExpired, "Pull everything again from cursor 0.")
+		}
+		if latest, err = queries.LatestVersion(ctx, userID); err != nil {
+			return err
+		}
+		rows, err = read(queries, ctx, params)
+		return err
+	})
 	if err != nil {
 		return page[Item]{}, err
 	}
@@ -118,6 +141,9 @@ func pull[Row, Item any](
 	answer.Items = make([]Item, len(rows))
 	for i, row := range rows {
 		answer.Items[i], answer.NextCursor = item(row)
+	}
+	if !answer.HasMore {
+		answer.NextCursor = max(answer.NextCursor, latest, purgedBefore)
 	}
 	return answer, nil
 }

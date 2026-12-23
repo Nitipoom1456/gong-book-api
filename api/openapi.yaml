@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Gong Book API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     The contract between the Gong Book app and its server.
 
@@ -12,6 +12,9 @@ info:
     - Sync keeps the edit with the later `updatedAt`. An older one is ignored without an error, and the next pull
       brings the row that won. A push is saved whole or not at all, and sending it again changes nothing. A push
       over 8 MB answers 413.
+    - Deleted rows are kept for 180 days. A pull from before the last clean-up answers 410 with the type
+      `sync/cursor-expired`: pull everything again from cursor 0 with `full=true` on every page, then drop the rows this
+      device had already sent and did not get back.
 servers:
   - url: /
 security:
@@ -170,6 +173,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/PullCursor"
         - $ref: "#/components/parameters/PullLimit"
+        - $ref: "#/components/parameters/PullFull"
       responses:
         "200":
           description: One page.
@@ -205,6 +209,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/PullCursor"
         - $ref: "#/components/parameters/PullLimit"
+        - $ref: "#/components/parameters/PullFull"
       responses:
         "200":
           description: One page.
@@ -240,6 +245,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/PullCursor"
         - $ref: "#/components/parameters/PullLimit"
+        - $ref: "#/components/parameters/PullFull"
       responses:
         "200":
           description: One page.
@@ -275,6 +281,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/PullCursor"
         - $ref: "#/components/parameters/PullLimit"
+        - $ref: "#/components/parameters/PullFull"
       responses:
         "200":
           description: One page.
@@ -310,6 +317,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/PullCursor"
         - $ref: "#/components/parameters/PullLimit"
+        - $ref: "#/components/parameters/PullFull"
       responses:
         "200":
           description: One page.
@@ -384,6 +392,15 @@ components:
         format: int64
         minimum: 0
         default: 0
+    PullFull:
+      name: full
+      in: query
+      description: |
+        Set it on every page of a pull that started at cursor 0. The pages in between have old cursors, and only the
+        app knows they are not from an old pull. Such a pull never answers 410.
+      schema:
+        type: boolean
+        default: false
     PullLimit:
       name: limit
       in: query
@@ -551,7 +568,7 @@ components:
         nextCursor:
           type: integer
           format: int64
-          description: Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
+          description: Send this as `cursor` next time. On the last page it can be later than the last row.
         hasMore:
           type: boolean
     PilePage:
@@ -566,7 +583,7 @@ components:
         nextCursor:
           type: integer
           format: int64
-          description: Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
+          description: Send this as `cursor` next time. On the last page it can be later than the last row.
         hasMore:
           type: boolean
     GoalPage:
@@ -581,7 +598,7 @@ components:
         nextCursor:
           type: integer
           format: int64
-          description: Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
+          description: Send this as `cursor` next time. On the last page it can be later than the last row.
         hasMore:
           type: boolean
     StatusEventPage:
@@ -596,7 +613,7 @@ components:
         nextCursor:
           type: integer
           format: int64
-          description: Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
+          description: Send this as `cursor` next time. On the last page it can be later than the last row.
         hasMore:
           type: boolean
     ExploreSwipePage:
@@ -611,7 +628,7 @@ components:
         nextCursor:
           type: integer
           format: int64
-          description: Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
+          description: Send this as `cursor` next time. On the last page it can be later than the last row.
         hasMore:
           type: boolean
     BookStatus:

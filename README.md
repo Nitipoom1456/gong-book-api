@@ -21,6 +21,7 @@ curl localhost:8080/readyz
 | `task check` | Everything CI checks: generated code, lint, tests |
 | `task generate` | Rebuilds the code from `openapi.yaml` and `queries/*.sql` |
 | `task migrate` | Applies new migrations |
+| `task purge` | Runs the daily clean-up once |
 | `task down` | Stops Postgres and MinIO and keeps their data |
 
 ## Settings
@@ -70,6 +71,8 @@ The app keeps its own database and this server keeps a copy. Each of books, pile
 
 When two devices edit the same row, the later `updatedAt` wins, by the clock of the device. The loser's push still answers 200, and its next pull brings the row that won. Rows may arrive before the rows they point to.
 
+Deleted rows stay for 180 days so that other devices hear about them. A device that was away longer may have missed one that is gone for good, so its pull answers 410 with the type `sync/cursor-expired`. It then pulls everything again from cursor 0 with `full=true` on every page, and drops the rows it had already sent and did not get back.
+
 ## Photos
 
 Photos that people take of a cover or a spine go straight from the phone to object storage, any that speaks the S3 API. Covers from Google Books are never uploaded.
@@ -78,7 +81,7 @@ Photos that people take of a cover or a spine go straight from the phone to obje
 2. The app sends the file to the link with `PUT`. The type and the size are part of the signature, so the storage refuses any other file.
 3. The app pushes the book with the key as its `coverPhotoKey` or `spinePhotoKey`.
 
-Another device asks `GET /v1/uploads/covers?key=` for a link to read the photo. Keep the bucket private: these links are the only way in. Files are named `<userId>/<random>.jpg`, and deleting an account deletes its folder first.
+Another device asks `GET /v1/uploads/covers?key=` for a link to read the photo. Keep the bucket private, because these links are the only way in, and give each environment a bucket of its own, because `purge` deletes the photos its database does not know. Files are named `<userId>/<random>.jpg`, and deleting an account deletes its folder first.
 
 | Variable | |
 | --- | --- |
@@ -91,7 +94,21 @@ Before using a new storage provider, check that it refuses a file larger than th
 
 ## Deploy
 
-The image has two commands: no argument serves the API, and `migrate` applies the migrations and exits. Run `migrate` before each new version starts.
+The image has three commands:
+
+| Argument | Does |
+| --- | --- |
+| none | Serves the API |
+| `migrate` | Applies the migrations and exits. Run it before each new version starts |
+| `purge` | Cleans up and exits. Run it once a day, for example as a Cloud Run job with a schedule, with the same `DATABASE_URL` and `STORAGE_*` as the API |
+
+`purge` deletes for good:
+
+- rows that were deleted more than 180 days ago
+- status events older than that whose book is gone
+- photos no book uses, 30 days after their upload, or one day when the account no longer exists
+
+It logs how many it deleted. When something fails it finishes the rest, then exits with an error. Running it again is safe.
 
 ```sh
 docker build --build-arg VERSION=v0.1.0 --build-arg COMMIT=$(git rev-parse HEAD) -t gong-book-api .
@@ -111,6 +128,7 @@ internal/
   account/             the signed-in user, and deleting them
   auth/                who is calling: Apple, Google, sessions and tokens
   entitlements/        who has paid
+  purge/               the daily clean-up
   sync/                push and pull for the five synced tables
   server/              puts the routes and guards together
   uploads/             links to upload and read photos, and deleting them

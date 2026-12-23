@@ -51,7 +51,7 @@ func (q *Queries) FindOrCreateUser(ctx context.Context, arg FindOrCreateUserPara
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, created_at, provider, subject, apple_client_id, apple_refresh_token FROM users WHERE id = $1
+SELECT id, created_at, provider, subject, apple_client_id, apple_refresh_token, purged_before FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUser(ctx context.Context, userID uuid.UUID) (User, error) {
@@ -64,6 +64,7 @@ func (q *Queries) GetUser(ctx context.Context, userID uuid.UUID) (User, error) {
 		&i.Subject,
 		&i.AppleClientID,
 		&i.AppleRefreshToken,
+		&i.PurgedBefore,
 	)
 	return i, err
 }

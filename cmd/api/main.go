@@ -21,6 +21,7 @@ import (
 	"github.com/Nitipoom1456/gong-book-api/internal/platform/db"
 	"github.com/Nitipoom1456/gong-book-api/internal/platform/log"
 	"github.com/Nitipoom1456/gong-book-api/internal/platform/telemetry"
+	"github.com/Nitipoom1456/gong-book-api/internal/purge"
 	"github.com/Nitipoom1456/gong-book-api/internal/server"
 	"github.com/Nitipoom1456/gong-book-api/internal/uploads"
 )
@@ -52,9 +53,24 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 		return serve(ctx, logger, settings)
 	case len(args) == 1 && args[0] == "migrate":
 		return db.Migrate(ctx, settings.DatabaseURL)
+	case len(args) == 1 && args[0] == "purge":
+		return runPurge(ctx, logger, settings)
 	default:
-		return fmt.Errorf("unknown arguments %q, want none or migrate", args)
+		return fmt.Errorf("unknown arguments %q, want none, migrate or purge", args)
 	}
+}
+
+func runPurge(ctx context.Context, logger *slog.Logger, settings config.Config) error {
+	photos, err := uploads.NewStorage(settings.Storage)
+	if err != nil {
+		return err
+	}
+	pool, err := db.Open(ctx, settings.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	return purge.Run(ctx, pool, photos, logger, time.Now())
 }
 
 func serve(ctx context.Context, logger *slog.Logger, settings config.Config) (err error) {
