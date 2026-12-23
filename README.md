@@ -36,6 +36,7 @@ curl localhost:8080/readyz
 | `APP_ENV` | `production` | `development`, `staging` or `production` |
 | `PORT` | `8080` | |
 | `STORAGE_*` | none | Where photos go: see below. Without it, uploads answer 503 |
+| `REVENUECAT_SECRET_KEY`, `REVENUECAT_WEBHOOK_AUTH` | none | Both or none: see Purchases. Without them, purchases answer 503 |
 | `DEV_TOKEN` | none | Turns on `/dev` outside production |
 | `TRUSTED_PROXIES` | none | Comma-separated addresses whose `X-Forwarded-For` is believed. Behind a load balancer the rate limit needs it, or every caller shares one address |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | none | Turns on tracing, sent as OTLP over HTTP. The other standard `OTEL_*` variables work too |
@@ -53,6 +54,22 @@ curl localhost:8080/readyz
 
 A person who signs in with Apple on one device and Google on another gets two accounts.
 
+## Purchases
+
+The app buys through RevenueCat, with the user id of this server as its app user id. This server only keeps whether an account has the entitlement `lifetime`, and the paid routes read nothing but that table.
+
+RevenueCat calls `POST /v1/webhooks/revenuecat` whenever something changes. The event is only a signal: the server then asks RevenueCat what each user in it has now, and saves that. An event that comes twice, late or out of order does no harm. The event usually takes some seconds, so right after a purchase or a restore the app calls `POST /v1/me/entitlements/refresh`, which asks at once.
+
+In RevenueCat:
+
+1. Create an entitlement called exactly `lifetime` and attach the one-time product of each store to it.
+2. Leave the restore behavior on "Transfer to new App User ID".
+3. Create a secret API key. That is `REVENUECAT_SECRET_KEY`.
+4. Add a webhook to `https://<host>/v1/webhooks/revenuecat`. Its authorization header value is `REVENUECAT_WEBHOOK_AUTH`: make up a long random one (`openssl rand -base64 32`).
+5. Turn on the server notifications of the App Store and Google Play. Without them RevenueCat hears about a refund late.
+
+Sandbox purchases count in production too, because App Review buys in the sandbox with the production app. So leave Sandbox Testing Access in RevenueCat on "Anybody": an allowlist would leave the reviewer without what they bought.
+
 ## Switch a test account between free and paid
 
 Outside production, with `DEV_TOKEN` set:
@@ -61,6 +78,8 @@ Outside production, with `DEV_TOKEN` set:
 curl -X POST   -H "X-Dev-Token: local-dev-token" localhost:8080/dev/entitlements/<userId>
 curl -X DELETE -H "X-Dev-Token: local-dev-token" localhost:8080/dev/entitlements/<userId>
 ```
+
+A refresh or an event from RevenueCat replaces this with what the account really has.
 
 ## Sync
 
@@ -127,7 +146,7 @@ internal/
   api/                 generated from openapi.yaml
   account/             the signed-in user, and deleting them
   auth/                who is calling: Apple, Google, sessions and tokens
-  entitlements/        who has paid
+  entitlements/        who has paid: RevenueCat and the paid routes
   purge/               the daily clean-up
   sync/                push and pull for the five synced tables
   server/              puts the routes and guards together

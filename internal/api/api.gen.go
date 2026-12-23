@@ -265,6 +265,11 @@ type DownloadLink struct {
 	URL       string    `json:"url"`
 }
 
+// Entitlements defines model for Entitlements.
+type Entitlements struct {
+	Lifetime bool `json:"lifetime"`
+}
+
 // ExploreSwipe defines model for ExploreSwipe.
 type ExploreSwipe struct {
 	Authors   []string       `json:"authors"`
@@ -639,6 +644,9 @@ type ServerInterface interface {
 	// GetMe The signed-in user.
 	// (GET /v1/me)
 	GetMe(c *gin.Context)
+	// RefreshEntitlements Check with the store now what this account has bought.
+	// (POST /v1/me/entitlements/refresh)
+	RefreshEntitlements(c *gin.Context)
 	// PullBooks Rows that changed since the cursor, deleted ones included.
 	// (GET /v1/sync/books)
 	PullBooks(c *gin.Context, params PullBooksParams)
@@ -791,6 +799,19 @@ func (siw *ServerInterfaceWrapper) GetMe(c *gin.Context) {
 	}
 
 	siw.Handler.GetMe(c)
+}
+
+// RefreshEntitlements operation middleware
+func (siw *ServerInterfaceWrapper) RefreshEntitlements(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.RefreshEntitlements(c)
 }
 
 // PullBooks operation middleware
@@ -1162,6 +1183,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/v1/auth/logout", wrapper.SignOut)
 	router.DELETE(options.BaseURL+"/v1/me", wrapper.DeleteMe)
 	router.GET(options.BaseURL+"/v1/me", wrapper.GetMe)
+	router.POST(options.BaseURL+"/v1/me/entitlements/refresh", wrapper.RefreshEntitlements)
 	router.GET(options.BaseURL+"/v1/sync/books", wrapper.PullBooks)
 	router.POST(options.BaseURL+"/v1/sync/books", wrapper.PushBooks)
 	router.GET(options.BaseURL+"/v1/sync/piles", wrapper.PullPiles)
@@ -1451,6 +1473,44 @@ type GetMedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetMedefaultApplicationProblemPlusJSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshEntitlementsRequestObject struct {
+}
+
+type RefreshEntitlementsResponseObject interface {
+	VisitRefreshEntitlementsResponse(w http.ResponseWriter) error
+}
+
+type RefreshEntitlements200JSONResponse Entitlements
+
+func (response RefreshEntitlements200JSONResponse) VisitRefreshEntitlementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshEntitlementsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RefreshEntitlementsdefaultApplicationProblemPlusJSONResponse) VisitRefreshEntitlementsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -1977,6 +2037,9 @@ type StrictServerInterface interface {
 	// GetMe The signed-in user.
 	// (GET /v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
+	// RefreshEntitlements Check with the store now what this account has bought.
+	// (POST /v1/me/entitlements/refresh)
+	RefreshEntitlements(ctx context.Context, request RefreshEntitlementsRequestObject) (RefreshEntitlementsResponseObject, error)
 	// PullBooks Rows that changed since the cursor, deleted ones included.
 	// (GET /v1/sync/books)
 	PullBooks(ctx context.Context, request PullBooksRequestObject) (PullBooksResponseObject, error)
@@ -2335,6 +2398,30 @@ func (sh *strictHandler) GetMe(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(GetMeResponseObject); ok {
 		if err := validResponse.VisitGetMeResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RefreshEntitlements operation middleware
+func (sh *strictHandler) RefreshEntitlements(ctx *gin.Context) {
+	var request RefreshEntitlementsRequestObject
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.RefreshEntitlements(ctx, request.(RefreshEntitlementsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RefreshEntitlements")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(RefreshEntitlementsResponseObject); ok {
+		if err := validResponse.VisitRefreshEntitlementsResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

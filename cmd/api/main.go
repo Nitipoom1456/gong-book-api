@@ -17,6 +17,7 @@ import (
 
 	"github.com/Nitipoom1456/gong-book-api/internal/api"
 	"github.com/Nitipoom1456/gong-book-api/internal/auth"
+	"github.com/Nitipoom1456/gong-book-api/internal/entitlements"
 	"github.com/Nitipoom1456/gong-book-api/internal/platform/config"
 	"github.com/Nitipoom1456/gong-book-api/internal/platform/db"
 	"github.com/Nitipoom1456/gong-book-api/internal/platform/log"
@@ -96,6 +97,10 @@ func serve(ctx context.Context, logger *slog.Logger, settings config.Config) (er
 	if err != nil {
 		return err
 	}
+	purchases, err := entitlements.NewRevenueCat(settings.RevenueCat, pool, entitlements.LiveRevenueCat)
+	if err != nil {
+		return err
+	}
 	google := auth.NewGoogle(settings.GoogleClientIDs, auth.LiveProviders)
 
 	gin.SetMode(gin.ReleaseMode)
@@ -107,6 +112,7 @@ func serve(ctx context.Context, logger *slog.Logger, settings config.Config) (er
 		Sessions:      auth.NewSessions(pool, accessTokens, apple, google),
 		Apple:         apple,
 		Photos:        photos,
+		Purchases:     purchases,
 		Version:       api.Version{Version: version, Commit: commit},
 	})
 	if err != nil {
@@ -130,6 +136,7 @@ func serve(ctx context.Context, logger *slog.Logger, settings config.Config) (er
 		slog.Bool("signInWithApple", apple != nil),
 		slog.Bool("signInWithGoogle", google != nil),
 		slog.Bool("photoUploads", photos != nil),
+		slog.Bool("purchases", purchases != nil),
 	)
 
 	select {
