@@ -15,6 +15,7 @@ import (
 	"github.com/Nitipoom1456/gong-book-api/internal/account"
 	"github.com/Nitipoom1456/gong-book-api/internal/api"
 	"github.com/Nitipoom1456/gong-book-api/internal/auth"
+	"github.com/Nitipoom1456/gong-book-api/internal/bookstores"
 	"github.com/Nitipoom1456/gong-book-api/internal/entitlements"
 	"github.com/Nitipoom1456/gong-book-api/internal/platform/config"
 	"github.com/Nitipoom1456/gong-book-api/internal/platform/httpx"
@@ -28,6 +29,8 @@ const (
 	authBurst        = 10
 	storeCheckEvery  = 5 * time.Second
 	storeCheckBurst  = 5
+	configEvery      = 100 * time.Millisecond
+	configBurst      = 100
 	smallBodyLimit   = 64 << 10
 	syncBodyLimit    = 8 << 20
 	readinessTimeout = 2 * time.Second
@@ -64,9 +67,10 @@ func New(d Dependencies) (*gin.Engine, error) {
 		httpx.Recover(d.Logger),
 		under(httpx.LimitByIP(authAttemptEvery, authBurst), "/v1/auth/", "/v1/me/sign-ins/"),
 		under(httpx.LimitByIP(storeCheckEvery, storeCheckBurst), "/v1/me/entitlements/"),
+		under(httpx.LimitByIP(configEvery, configBurst), "/v1/config/"),
 		under(httpx.LimitBody(smallBodyLimit), "/v1/auth/", "/v1/me/sign-ins/", "/v1/uploads/", entitlements.WebhookPath),
-		under(httpx.NoStore, "/v1/auth/", "/v1/uploads/"),
-		except(auth.Require(d.Authenticator, d.Logger), "/v1/auth/", entitlements.WebhookPath),
+		under(httpx.NoStore, "/v1/auth/", "/v1/uploads/", "/v1/config/"),
+		except(auth.Require(d.Authenticator, d.Logger), "/v1/auth/", "/v1/config/", entitlements.WebhookPath),
 		under(paid, "/v1/sync/", "/v1/uploads/"),
 		under(httpx.LimitBody(syncBodyLimit), "/v1/sync/"),
 	)
@@ -78,6 +82,7 @@ func New(d Dependencies) (*gin.Engine, error) {
 		sync.NewHandler(d.Pool),
 		uploads.NewHandler(d.Photos),
 		entitlements.NewHandler(d.Purchases, d.Logger),
+		bookstores.NewHandler(d.Pool),
 	}
 	api.RegisterHandlersWithOptions(engine,
 		api.NewStrictHandlerWithOptions(routes, nil, strictOptions(d.Logger)),
@@ -145,11 +150,12 @@ func strictOptions(logger *slog.Logger) api.StrictGinServerOptions {
 }
 
 type (
-	authRoutes     = auth.Handler
-	accountRoutes  = account.Handler
-	syncRoutes     = sync.Handler
-	uploadRoutes   = uploads.Handler
-	purchaseRoutes = entitlements.Handler
+	authRoutes      = auth.Handler
+	accountRoutes   = account.Handler
+	syncRoutes      = sync.Handler
+	uploadRoutes    = uploads.Handler
+	purchaseRoutes  = entitlements.Handler
+	bookstoreRoutes = bookstores.Handler
 )
 
 type handlers struct {
@@ -159,6 +165,7 @@ type handlers struct {
 	syncRoutes
 	uploadRoutes
 	purchaseRoutes
+	bookstoreRoutes
 }
 
 type system struct {

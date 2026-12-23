@@ -70,6 +70,7 @@ func newEngine(t *testing.T, pool *pgxpool.Pool, authenticator auth.Authenticato
 	engine.GET("/v1/auth/test", whoAmI)
 	engine.GET("/v1/sync/test", whoAmI)
 	engine.GET("/v1/uploads/test", whoAmI)
+	engine.GET("/v1/config/test", whoAmI)
 	engine.GET("/panic", func(*gin.Context) { panic("boom") })
 	return engine
 }

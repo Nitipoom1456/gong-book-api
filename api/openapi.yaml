@@ -1,14 +1,14 @@
 openapi: 3.1.0
 info:
   title: Gong Book API
-  version: 0.7.0
+  version: 0.8.0
   description: |
     The contract between the Gong Book app and its server.
 
     - Fields are camelCase. An empty field is sent as `null`, never left out.
     - Times are RFC 3339 in UTC with millisecond precision.
     - Errors are `application/problem+json` (RFC 9457).
-    - Everything under `/v1` needs a bearer token, except `/v1/auth/*`.
+    - Everything under `/v1` needs a bearer token, except `/v1/auth/*` and `/v1/config/*`.
     - Sync keeps the edit with the later `updatedAt`. An older one is ignored without an error, and the next pull
       brings the row that won. A push is saved whole or not at all, and sending it again changes nothing. A push
       over 8 MB answers 413.
@@ -25,6 +25,7 @@ tags:
   - name: account
   - name: sync
   - name: uploads
+  - name: config
 paths:
   /healthz:
     get:
@@ -427,6 +428,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DownloadLink"
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/config/stores:
+    get:
+      operationId: listBookstores
+      tags: [config]
+      summary: The bookstores that "Buy online" offers, in order.
+      description: |
+        Free users need it too, so it takes no bearer token.
+        The list replaces the one built into the app, never adds to it: a store that is missing here was turned off,
+        and an empty list means no stores. Keep the last answer for when the server cannot be reached.
+        Links may earn a commission, so show the disclosure next to them.
+      security: []
+      responses:
+        "200":
+          description: Every store that is turned on, of every region.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookstoreList"
         default:
           $ref: "#/components/responses/Problem"
 components:
@@ -953,3 +974,39 @@ components:
           anyOf:
             - $ref: "#/components/schemas/Timestamp"
             - type: "null"
+    BookstoreList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Bookstore"
+    Bookstore:
+      type: object
+      description: |
+        To build a link, fill `isbnUrl` when the book has an ISBN and the store has that template, otherwise `textUrl`.
+        Percent-encode every value on its own before putting it in. When `affiliateUrl` is not null, percent-encode the
+        whole finished link once more, put it in place of `{url}`, and open that instead.
+      required: [id, name, region, textUrl, isbnUrl, affiliateUrl]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        region:
+          type: string
+          description: Where the store sells. More may come, so leave out a store whose region the app does not know.
+          examples: [thailand, global]
+        textUrl:
+          type: string
+          description: HTTPS, with `{title}` and maybe `{author}`, the first author or empty.
+          examples: ["https://store.example/search?q={title}%20{author}&tag=our-id"]
+        isbnUrl:
+          type: [string, "null"]
+          description: HTTPS, with `{isbn}`, digits only. Null when the store cannot search by ISBN.
+          examples: ["https://store.example/a/our-id/{isbn}"]
+        affiliateUrl:
+          type: [string, "null"]
+          description: HTTPS, with `{url}`. Null when the store needs no redirect.
+          examples: ["https://go.store.example/redirect?to={url}&affiliate=our-id"]

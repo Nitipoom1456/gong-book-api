@@ -16,7 +16,7 @@ var (
 	conflictTarget = regexp.MustCompile(`\bON CONFLICT\b\s*(\([^)]*\))?`)
 )
 
-var worksWithoutOneUser = []string{"FindOrCreateUser", "RotateSession", "EndSession", "ListUsers"}
+var worksWithoutOneUser = []string{"FindOrCreateUser", "RotateSession", "EndSession", "ListUsers", "ListBookstores"}
 
 func scoped(statement string) bool {
 	if strings.HasPrefix(statement, "INSERT") {

@@ -45,6 +45,17 @@ type Book struct {
 	CoverPhotoKey *string
 }
 
+type Bookstore struct {
+	ID           string
+	Name         string
+	Region       string
+	TextUrl      string
+	IsbnUrl      *string
+	AffiliateUrl *string
+	SortOrder    int32
+	Enabled      bool
+}
+
 type Entitlement struct {
 	UserID    uuid.UUID
 	Name      string
