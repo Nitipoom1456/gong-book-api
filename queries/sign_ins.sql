@@ -2,7 +2,7 @@
 SELECT * FROM sign_ins WHERE user_id = @user_id ORDER BY provider;
 
 -- name: FindSignInsInTheWay :many
-SELECT * FROM sign_ins
+SELECT user_id, subject FROM sign_ins
 WHERE provider = @provider AND (subject = @subject OR user_id = @user_id)
 ORDER BY user_id = @user_id DESC;
 

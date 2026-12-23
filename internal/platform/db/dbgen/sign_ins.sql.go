@@ -36,7 +36,7 @@ func (q *Queries) AddSignIn(ctx context.Context, arg AddSignInParams) error {
 }
 
 const findSignInsInTheWay = `-- name: FindSignInsInTheWay :many
-SELECT user_id, provider, subject, apple_client_id, apple_refresh_token FROM sign_ins
+SELECT user_id, subject FROM sign_ins
 WHERE provider = $1 AND (subject = $2 OR user_id = $3)
 ORDER BY user_id = $3 DESC
 `
@@ -47,22 +47,21 @@ type FindSignInsInTheWayParams struct {
 	UserID   uuid.UUID
 }
 
-func (q *Queries) FindSignInsInTheWay(ctx context.Context, arg FindSignInsInTheWayParams) ([]SignIn, error) {
+type FindSignInsInTheWayRow struct {
+	UserID  uuid.UUID
+	Subject string
+}
+
+func (q *Queries) FindSignInsInTheWay(ctx context.Context, arg FindSignInsInTheWayParams) ([]FindSignInsInTheWayRow, error) {
 	rows, err := q.db.Query(ctx, findSignInsInTheWay, arg.Provider, arg.Subject, arg.UserID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []SignIn
+	var items []FindSignInsInTheWayRow
 	for rows.Next() {
-		var i SignIn
-		if err := rows.Scan(
-			&i.UserID,
-			&i.Provider,
-			&i.Subject,
-			&i.AppleClientID,
-			&i.AppleRefreshToken,
-		); err != nil {
+		var i FindSignInsInTheWayRow
+		if err := rows.Scan(&i.UserID, &i.Subject); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

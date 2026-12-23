@@ -84,7 +84,7 @@ func (h Handler) linkFailure(ctx context.Context, err error) error {
 	case errors.Is(err, ErrUnknownUser):
 		return httpx.Fail(http.StatusUnauthorized, "This account was deleted.")
 	case errors.Is(err, ErrSignInTaken):
-		return httpx.FailAs(http.StatusConflict, "sign-ins/taken", "This sign-in has an account of its own. Delete that account first, then try again.")
+		return httpx.FailAs(http.StatusConflict, "sign-ins/taken", "This sign-in has an account of its own. Keep the account you want, delete the other one, then link from the one you kept.")
 	case errors.Is(err, ErrAlreadyLinked):
 		return httpx.FailAs(http.StatusConflict, "sign-ins/already-linked", "This account has another sign-in from the same provider.")
 	default:
