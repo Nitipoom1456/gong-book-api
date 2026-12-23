@@ -10,13 +10,13 @@ The server for the Gong Book app. Tickets are in the Linear project **Gong Book*
 - Paths start with `/v1`. Fields are camelCase. An empty field is `null`, never left out, so every property is listed in `required` and a nullable one is typed `[x, "null"]`.
 - Times are RFC 3339, UTC, milliseconds. The columns are `timestamptz(3)`.
 - Every error is `application/problem+json`: use `httpx.Abort`. Give it a type such as `entitlements/required` when the app must act on it, otherwise `httpx.TypeBlank`.
-- `/dev` routes and Apple's callback stay out of the contract: the app never calls them.
+- `/dev` routes, Apple's callback and RevenueCat's webhook stay out of the contract: the app never calls them.
 
 ## Guards
 
 `internal/server` decides them by path, so a new route is covered without doing anything:
 
-- Everything under `/v1/` needs a bearer token, except `/v1/auth/`, which is rate-limited by IP instead.
+- Everything under `/v1/` needs a bearer token, except `/v1/auth/`, which is rate-limited by IP instead, and RevenueCat's webhook, which has a secret of its own.
 - `/v1/sync/` and `/v1/uploads/` also need the lifetime entitlement. That check reads only the `entitlements` table.
 
 ## Accounts
@@ -25,6 +25,14 @@ The server for the Gong Book app. Tickets are in the Linear project **Gong Book*
 - A session is one row per device holding hashes of its current and previous refresh token. The previous one still works until the current one is used, because a phone can lose the answer. Any other token for that session ends it.
 - Deleting an account deletes the `users` row, and every table with a `user_id` follows through `ON DELETE CASCADE`. Add a new one to `ownedTables` in `migrate_test.go`. Files in object storage do not follow: `internal/account` deletes the user's folder before the row, and keeps the account when that fails, so it can be tried again.
 - Tests never call Apple or Google. `accounts_test.go` has a stand-in for both.
+
+## Purchases
+
+- Never grant or revoke from what an event says. An event names users, and `RevenueCat.Refresh` asks RevenueCat what they have. Apart from `/dev`, it is the only writer of `entitlements`.
+- It holds the user's row lock while it asks, or a slow old answer could replace a newer one.
+- No clear answer changes nothing: a paid user stays paid, and the event is refused so that RevenueCat sends it again. RevenueCat counts only 200 as received.
+- A user this server does not know is skipped before asking, because asking creates a customer in RevenueCat.
+- Tests never call RevenueCat. `purchases_test.go` has a stand-in.
 
 ## Photos
 

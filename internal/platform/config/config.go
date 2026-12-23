@@ -32,11 +32,12 @@ type Config struct {
 	TrustedProxies []string    `env:"TRUSTED_PROXIES"`
 	OTLPEndpoint   string      `env:"OTEL_EXPORTER_OTLP_ENDPOINT"`
 
-	JWTSecret       string   `env:"JWT_SECRET"`
-	GoogleClientIDs []string `env:"GOOGLE_CLIENT_IDS"`
-	Apple           Apple    `envPrefix:"APPLE_"`
-	AndroidPackage  string   `env:"ANDROID_PACKAGE" envDefault:"com.filloft.gongbook"`
-	Storage         Storage  `envPrefix:"STORAGE_"`
+	JWTSecret       string     `env:"JWT_SECRET"`
+	GoogleClientIDs []string   `env:"GOOGLE_CLIENT_IDS"`
+	Apple           Apple      `envPrefix:"APPLE_"`
+	AndroidPackage  string     `env:"ANDROID_PACKAGE" envDefault:"com.filloft.gongbook"`
+	Storage         Storage    `envPrefix:"STORAGE_"`
+	RevenueCat      RevenueCat `envPrefix:"REVENUECAT_"`
 }
 
 type Apple struct {
@@ -54,6 +55,11 @@ type Storage struct {
 	Region    string `env:"REGION" envDefault:"us-east-1"`
 	AccessKey string `env:"ACCESS_KEY"`
 	SecretKey string `env:"SECRET_KEY"`
+}
+
+type RevenueCat struct {
+	SecretKey   string `env:"SECRET_KEY"`
+	WebhookAuth string `env:"WEBHOOK_AUTH"`
 }
 
 func Load() (Config, error) {

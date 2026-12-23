@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Gong Book API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     The contract between the Gong Book app and its server.
 
@@ -145,6 +145,23 @@ paths:
       responses:
         "204":
           description: The account is gone.
+        default:
+          $ref: "#/components/responses/Problem"
+  /v1/me/entitlements/refresh:
+    post:
+      operationId: refreshEntitlements
+      tags: [account]
+      summary: Check with the store now what this account has bought.
+      description: |
+        Call it right after a purchase or a restore. The store tells the server too, but up to a minute later, and until
+        then sync answers 403. Answers 502 when the store cannot be reached, and nothing changes then.
+      responses:
+        "200":
+          description: What the account has now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Entitlements"
         default:
           $ref: "#/components/responses/Problem"
   /v1/sync/books:
@@ -462,6 +479,12 @@ components:
           examples: [v0.1.0]
         commit:
           type: string
+    Entitlements:
+      type: object
+      required: [lifetime]
+      properties:
+        lifetime:
+          type: boolean
     AppleSignIn:
       type: object
       required: [idToken, authorizationCode, nonce]

@@ -26,6 +26,8 @@ import (
 const (
 	authAttemptEvery = 2 * time.Second
 	authBurst        = 10
+	storeCheckEvery  = 5 * time.Second
+	storeCheckBurst  = 5
 	smallBodyLimit   = 64 << 10
 	syncBodyLimit    = 8 << 20
 	readinessTimeout = 2 * time.Second
@@ -39,6 +41,7 @@ type Dependencies struct {
 	Sessions      *auth.Sessions
 	Apple         *auth.Apple
 	Photos        *uploads.Storage
+	Purchases     *entitlements.RevenueCat
 	Version       api.Version
 }
 
@@ -60,9 +63,10 @@ func New(d Dependencies) (*gin.Engine, error) {
 		httpx.LogRequests(d.Logger),
 		httpx.Recover(d.Logger),
 		under(httpx.LimitByIP(authAttemptEvery, authBurst), "/v1/auth/"),
-		under(httpx.LimitBody(smallBodyLimit), "/v1/auth/", "/v1/uploads/"),
+		under(httpx.LimitByIP(storeCheckEvery, storeCheckBurst), "/v1/me/entitlements/"),
+		under(httpx.LimitBody(smallBodyLimit), "/v1/auth/", "/v1/uploads/", entitlements.WebhookPath),
 		under(httpx.NoStore, "/v1/auth/", "/v1/uploads/"),
-		except(auth.Require(d.Authenticator, d.Logger), "/v1/auth/"),
+		except(auth.Require(d.Authenticator, d.Logger), "/v1/auth/", entitlements.WebhookPath),
 		under(paid, "/v1/sync/", "/v1/uploads/"),
 		under(httpx.LimitBody(syncBodyLimit), "/v1/sync/"),
 	)
@@ -73,6 +77,7 @@ func New(d Dependencies) (*gin.Engine, error) {
 		account.NewHandler(d.Pool, d.Apple, d.Photos, d.Logger),
 		sync.NewHandler(d.Pool),
 		uploads.NewHandler(d.Photos),
+		entitlements.NewHandler(d.Purchases, d.Logger),
 	}
 	api.RegisterHandlersWithOptions(engine,
 		api.NewStrictHandlerWithOptions(routes, nil, strictOptions(d.Logger)),
@@ -81,6 +86,7 @@ func New(d Dependencies) (*gin.Engine, error) {
 		}},
 	)
 	engine.POST(auth.AppleCallbackPath, auth.AppleCallback(d.Config.AndroidPackage))
+	engine.POST(entitlements.WebhookPath, entitlements.Webhook(d.Purchases, d.Logger))
 	if d.Config.DevRoutes() {
 		entitlements.RegisterDevRoutes(engine, store, d.Config.DevToken, d.Logger)
 	}
@@ -139,10 +145,11 @@ func strictOptions(logger *slog.Logger) api.StrictGinServerOptions {
 }
 
 type (
-	authRoutes    = auth.Handler
-	accountRoutes = account.Handler
-	syncRoutes    = sync.Handler
-	uploadRoutes  = uploads.Handler
+	authRoutes     = auth.Handler
+	accountRoutes  = account.Handler
+	syncRoutes     = sync.Handler
+	uploadRoutes   = uploads.Handler
+	purchaseRoutes = entitlements.Handler
 )
 
 type handlers struct {
@@ -151,6 +158,7 @@ type handlers struct {
 	accountRoutes
 	syncRoutes
 	uploadRoutes
+	purchaseRoutes
 }
 
 type system struct {
