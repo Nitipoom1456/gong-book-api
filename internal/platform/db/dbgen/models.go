@@ -114,4 +114,5 @@ type User struct {
 	Subject           string
 	AppleClientID     *string
 	AppleRefreshToken *string
+	PurgedBefore      int64
 }

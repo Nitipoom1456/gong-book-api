@@ -14,12 +14,11 @@ import (
 )
 
 type Handler struct {
-	pool    *pgxpool.Pool
-	queries *dbgen.Queries
+	pool *pgxpool.Pool
 }
 
 func NewHandler(pool *pgxpool.Pool) Handler {
-	return Handler{pool, dbgen.New(pool)}
+	return Handler{pool}
 }
 
 func (h Handler) PushBooks(ctx context.Context, request api.PushBooksRequestObject) (api.PushBooksResponseObject, error) {
@@ -28,9 +27,9 @@ func (h Handler) PushBooks(ctx context.Context, request api.PushBooksRequestObje
 }
 
 func (h Handler) PullBooks(ctx context.Context, request api.PullBooksRequestObject) (api.PullBooksResponseObject, error) {
-	page, err := pull(ctx, request.Params.Cursor, request.Params.Limit,
-		func(ctx context.Context, params pullParams) ([]dbgen.Book, error) {
-			return h.queries.PullBooks(ctx, dbgen.PullBooksParams(params))
+	page, err := pull(ctx, h.pool, request.Params.Cursor, request.Params.Limit, request.Params.Full,
+		func(queries *dbgen.Queries, ctx context.Context, params pullParams) ([]dbgen.Book, error) {
+			return queries.PullBooks(ctx, dbgen.PullBooksParams(params))
 		}, bookItem)
 	return api.PullBooks200JSONResponse(page), err
 }
@@ -41,9 +40,9 @@ func (h Handler) PushPiles(ctx context.Context, request api.PushPilesRequestObje
 }
 
 func (h Handler) PullPiles(ctx context.Context, request api.PullPilesRequestObject) (api.PullPilesResponseObject, error) {
-	page, err := pull(ctx, request.Params.Cursor, request.Params.Limit,
-		func(ctx context.Context, params pullParams) ([]dbgen.Pile, error) {
-			return h.queries.PullPiles(ctx, dbgen.PullPilesParams(params))
+	page, err := pull(ctx, h.pool, request.Params.Cursor, request.Params.Limit, request.Params.Full,
+		func(queries *dbgen.Queries, ctx context.Context, params pullParams) ([]dbgen.Pile, error) {
+			return queries.PullPiles(ctx, dbgen.PullPilesParams(params))
 		}, pileItem)
 	return api.PullPiles200JSONResponse(page), err
 }
@@ -54,9 +53,9 @@ func (h Handler) PushGoals(ctx context.Context, request api.PushGoalsRequestObje
 }
 
 func (h Handler) PullGoals(ctx context.Context, request api.PullGoalsRequestObject) (api.PullGoalsResponseObject, error) {
-	page, err := pull(ctx, request.Params.Cursor, request.Params.Limit,
-		func(ctx context.Context, params pullParams) ([]dbgen.Goal, error) {
-			return h.queries.PullGoals(ctx, dbgen.PullGoalsParams(params))
+	page, err := pull(ctx, h.pool, request.Params.Cursor, request.Params.Limit, request.Params.Full,
+		func(queries *dbgen.Queries, ctx context.Context, params pullParams) ([]dbgen.Goal, error) {
+			return queries.PullGoals(ctx, dbgen.PullGoalsParams(params))
 		}, goalItem)
 	return api.PullGoals200JSONResponse(page), err
 }
@@ -67,9 +66,9 @@ func (h Handler) PushStatusEvents(ctx context.Context, request api.PushStatusEve
 }
 
 func (h Handler) PullStatusEvents(ctx context.Context, request api.PullStatusEventsRequestObject) (api.PullStatusEventsResponseObject, error) {
-	page, err := pull(ctx, request.Params.Cursor, request.Params.Limit,
-		func(ctx context.Context, params pullParams) ([]dbgen.StatusEvent, error) {
-			return h.queries.PullStatusEvents(ctx, dbgen.PullStatusEventsParams(params))
+	page, err := pull(ctx, h.pool, request.Params.Cursor, request.Params.Limit, request.Params.Full,
+		func(queries *dbgen.Queries, ctx context.Context, params pullParams) ([]dbgen.StatusEvent, error) {
+			return queries.PullStatusEvents(ctx, dbgen.PullStatusEventsParams(params))
 		}, statusEventItem)
 	return api.PullStatusEvents200JSONResponse(page), err
 }
@@ -80,9 +79,9 @@ func (h Handler) PushExploreSwipes(ctx context.Context, request api.PushExploreS
 }
 
 func (h Handler) PullExploreSwipes(ctx context.Context, request api.PullExploreSwipesRequestObject) (api.PullExploreSwipesResponseObject, error) {
-	page, err := pull(ctx, request.Params.Cursor, request.Params.Limit,
-		func(ctx context.Context, params pullParams) ([]dbgen.ExploreSwipe, error) {
-			return h.queries.PullExploreSwipes(ctx, dbgen.PullExploreSwipesParams(params))
+	page, err := pull(ctx, h.pool, request.Params.Cursor, request.Params.Limit, request.Params.Full,
+		func(queries *dbgen.Queries, ctx context.Context, params pullParams) ([]dbgen.ExploreSwipe, error) {
+			return queries.PullExploreSwipes(ctx, dbgen.PullExploreSwipesParams(params))
 		}, exploreSwipeItem)
 	return api.PullExploreSwipes200JSONResponse(page), err
 }

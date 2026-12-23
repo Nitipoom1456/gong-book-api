@@ -239,7 +239,7 @@ type BookPage struct {
 	HasMore bool   `json:"hasMore"`
 	Items   []Book `json:"items"`
 
-	// NextCursor Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
+	// NextCursor Send this as `cursor` next time. On the last page it can be later than the last row.
 	NextCursor int64 `json:"nextCursor"`
 }
 
@@ -286,7 +286,7 @@ type ExploreSwipePage struct {
 	HasMore bool           `json:"hasMore"`
 	Items   []ExploreSwipe `json:"items"`
 
-	// NextCursor Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
+	// NextCursor Send this as `cursor` next time. On the last page it can be later than the last row.
 	NextCursor int64 `json:"nextCursor"`
 }
 
@@ -313,7 +313,7 @@ type GoalPage struct {
 	HasMore bool   `json:"hasMore"`
 	Items   []Goal `json:"items"`
 
-	// NextCursor Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
+	// NextCursor Send this as `cursor` next time. On the last page it can be later than the last row.
 	NextCursor int64 `json:"nextCursor"`
 }
 
@@ -369,7 +369,7 @@ type PilePage struct {
 	HasMore bool   `json:"hasMore"`
 	Items   []Pile `json:"items"`
 
-	// NextCursor Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
+	// NextCursor Send this as `cursor` next time. On the last page it can be later than the last row.
 	NextCursor int64 `json:"nextCursor"`
 }
 
@@ -430,7 +430,7 @@ type StatusEventPage struct {
 	HasMore bool          `json:"hasMore"`
 	Items   []StatusEvent `json:"items"`
 
-	// NextCursor Send this as `cursor` next time. With no new rows it repeats the cursor that was sent.
+	// NextCursor Send this as `cursor` next time. On the last page it can be later than the last row.
 	NextCursor int64 `json:"nextCursor"`
 }
 
@@ -483,6 +483,9 @@ type Version struct {
 // PullCursor defines model for PullCursor.
 type PullCursor = int64
 
+// PullFull defines model for PullFull.
+type PullFull = bool
+
 // PullLimit defines model for PullLimit.
 type PullLimit = int
 
@@ -509,6 +512,10 @@ type PullBooksParams struct {
 	// Cursor The `nextCursor` of the previous pull. 0 pulls everything.
 	Cursor *PullCursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *PullLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Full Set it on every page of a pull that started at cursor 0. The pages in between have old cursors, and only the
+	// app knows they are not from an old pull. Such a pull never answers 410.
+	Full *PullFull `form:"full,omitempty" json:"full,omitempty"`
 }
 
 // PushBooksJSONBody defines body for PushBooks for application/json ContentType.
@@ -519,6 +526,10 @@ type PullExploreSwipesParams struct {
 	// Cursor The `nextCursor` of the previous pull. 0 pulls everything.
 	Cursor *PullCursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *PullLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Full Set it on every page of a pull that started at cursor 0. The pages in between have old cursors, and only the
+	// app knows they are not from an old pull. Such a pull never answers 410.
+	Full *PullFull `form:"full,omitempty" json:"full,omitempty"`
 }
 
 // PushExploreSwipesJSONBody defines body for PushExploreSwipes for application/json ContentType.
@@ -529,6 +540,10 @@ type PullGoalsParams struct {
 	// Cursor The `nextCursor` of the previous pull. 0 pulls everything.
 	Cursor *PullCursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *PullLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Full Set it on every page of a pull that started at cursor 0. The pages in between have old cursors, and only the
+	// app knows they are not from an old pull. Such a pull never answers 410.
+	Full *PullFull `form:"full,omitempty" json:"full,omitempty"`
 }
 
 // PushGoalsJSONBody defines body for PushGoals for application/json ContentType.
@@ -539,6 +554,10 @@ type PullPilesParams struct {
 	// Cursor The `nextCursor` of the previous pull. 0 pulls everything.
 	Cursor *PullCursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *PullLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Full Set it on every page of a pull that started at cursor 0. The pages in between have old cursors, and only the
+	// app knows they are not from an old pull. Such a pull never answers 410.
+	Full *PullFull `form:"full,omitempty" json:"full,omitempty"`
 }
 
 // PushPilesJSONBody defines body for PushPiles for application/json ContentType.
@@ -549,6 +568,10 @@ type PullStatusEventsParams struct {
 	// Cursor The `nextCursor` of the previous pull. 0 pulls everything.
 	Cursor *PullCursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *PullLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Full Set it on every page of a pull that started at cursor 0. The pages in between have old cursors, and only the
+	// app knows they are not from an old pull. Such a pull never answers 410.
+	Full *PullFull `form:"full,omitempty" json:"full,omitempty"`
 }
 
 // PushStatusEventsJSONBody defines body for PushStatusEvents for application/json ContentType.
@@ -795,6 +818,14 @@ func (siw *ServerInterfaceWrapper) PullBooks(c *gin.Context) {
 		return
 	}
 
+	// ------------- Optional query parameter "full" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "full", c.Request.URL.Query(), &params.Full, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter full: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -840,6 +871,14 @@ func (siw *ServerInterfaceWrapper) PullExploreSwipes(c *gin.Context) {
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
 	if err != nil {
 		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "full" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "full", c.Request.URL.Query(), &params.Full, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter full: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -891,6 +930,14 @@ func (siw *ServerInterfaceWrapper) PullGoals(c *gin.Context) {
 		return
 	}
 
+	// ------------- Optional query parameter "full" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "full", c.Request.URL.Query(), &params.Full, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter full: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -939,6 +986,14 @@ func (siw *ServerInterfaceWrapper) PullPiles(c *gin.Context) {
 		return
 	}
 
+	// ------------- Optional query parameter "full" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "full", c.Request.URL.Query(), &params.Full, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter full: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -984,6 +1039,14 @@ func (siw *ServerInterfaceWrapper) PullStatusEvents(c *gin.Context) {
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
 	if err != nil {
 		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "full" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "full", c.Request.URL.Query(), &params.Full, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter full: %w", err), http.StatusBadRequest)
 		return
 	}
 

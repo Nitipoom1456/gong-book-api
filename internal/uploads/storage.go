@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"iter"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -75,16 +76,20 @@ func (s *Storage) downloadLink(ctx context.Context, key string) (*url.URL, error
 func (s *Storage) DeleteFilesOf(ctx context.Context, userID uuid.UUID) error {
 	ctx, cancel := context.WithTimeout(ctx, deleteTimeout)
 	defer cancel()
-	var files []minio.ObjectInfo
+	var keys []string
 	for file := range s.client.ListObjectsIter(ctx, s.bucket, minio.ListObjectsOptions{Prefix: folderOf(userID), Recursive: true}) {
 		if file.Err != nil {
 			return fmt.Errorf("list the files: %w", file.Err)
 		}
-		files = append(files, file)
+		keys = append(keys, file.Key)
 	}
-	doomed := make(chan minio.ObjectInfo, len(files))
-	for _, file := range files {
-		doomed <- file
+	return s.Delete(ctx, keys)
+}
+
+func (s *Storage) Delete(ctx context.Context, keys []string) error {
+	doomed := make(chan minio.ObjectInfo, len(keys))
+	for _, key := range keys {
+		doomed <- minio.ObjectInfo{Key: key}
 	}
 	close(doomed)
 	var failures []error
@@ -94,6 +99,45 @@ func (s *Storage) DeleteFilesOf(ctx context.Context, userID uuid.UUID) error {
 	return errors.Join(failures...)
 }
 
+type Folder struct {
+	Owner uuid.UUID
+	Files []File
+}
+
+type File struct {
+	Key        string
+	UploadedAt time.Time
+}
+
+func (s *Storage) Folders(ctx context.Context) iter.Seq2[Folder, error] {
+	return func(yield func(Folder, error) bool) {
+		ctx, stop := context.WithCancel(ctx)
+		defer stop()
+		var folder Folder
+		for file := range s.client.ListObjectsIter(ctx, s.bucket, minio.ListObjectsOptions{Recursive: true}) {
+			if file.Err != nil {
+				yield(Folder{}, fmt.Errorf("list the files: %w", file.Err))
+				return
+			}
+			owner, ok := ownerOf(file.Key)
+			if !ok {
+				continue
+			}
+			if owner != folder.Owner && len(folder.Files) > 0 {
+				if !yield(folder, nil) {
+					return
+				}
+				folder.Files = nil
+			}
+			folder.Owner = owner
+			folder.Files = append(folder.Files, File{file.Key, file.LastModified})
+		}
+		if len(folder.Files) > 0 {
+			yield(folder, nil)
+		}
+	}
+}
+
 func folderOf(userID uuid.UUID) string {
 	return userID.String() + "/"
 }
@@ -101,4 +145,10 @@ func folderOf(userID uuid.UUID) string {
 func owns(userID uuid.UUID, key string) bool {
 	name, inside := strings.CutPrefix(key, folderOf(userID))
 	return inside && validName.MatchString(name)
+}
+
+func ownerOf(key string) (uuid.UUID, bool) {
+	folder, _, _ := strings.Cut(key, "/")
+	owner, err := uuid.Parse(folder)
+	return owner, err == nil && owns(owner, key)
 }

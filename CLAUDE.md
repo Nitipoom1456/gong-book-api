@@ -31,7 +31,7 @@ The server for the Gong Book app. Tickets are in the Linear project **Gong Book*
 - The API never touches a photo. It signs links, and the storage enforces the type and the size because both are in the signature.
 - A key is `<userId>/<random>.<type>`. A new photo gets a new key, or other devices would keep the old one.
 - `coverPhotoKey` and `spinePhotoKey` are whatever the app pushed. Check that a key is in the caller's folder before signing a link for it.
-- A replaced photo, or the photo of a deleted book, stays in the storage until the purge job (YEY-76) removes it.
+- `purge` deletes a photo that no row of `books` names. A deleted book still counts until its row is purged. It waits 30 days, because a phone can upload a photo and push the book much later.
 
 ## Data
 
@@ -39,6 +39,7 @@ The server for the Gong Book app. Tickets are in the Linear project **Gong Book*
 - Every query filters on `@user_id`, and an upsert names `(user_id, id)` as its conflict target. `queries/scope_test.go` fails otherwise. Its short list of exceptions is for sign-in, where the user is not known yet.
 - Every write to a synced row sets `server_version = nextval('server_version_seq')` again.
 - No foreign keys between synced tables: rows arrive in any order. Only `user_id` references `users`, with `ON DELETE CASCADE`.
+- Apart from deleting an account, only `purge` deletes a synced row for good. It raises `users.purged_before` to the newest version it removed, and a pull from an older cursor answers 410 `sync/cursor-expired`. Two rules keep up-to-date devices away from it: the last page moves the cursor to the newest version of any table, and `full=true` lets the pages of a pull from 0 through. A pull reads all of that in one snapshot.
 - An edit is kept only when its `updated_at` is later than the row's. `status_events` are append-only, and the only edit to a row of `explore_swipes` is its `deleted_at`, once.
 - A push locks the user's row first, so its versions commit in order. Without that, a pull moves its cursor past a row that is still being saved and never sees it.
 - Once a migration has been deployed, change the schema with a new one.

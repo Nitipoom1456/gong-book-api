@@ -114,9 +114,10 @@ func (d device) push(entity string, rows ...row) (version int64) {
 	return answer.ServerVersion
 }
 
-func (d device) pull(entity string, cursor int64, limit int) (page pulled) {
+func (d device) pull(entity string, cursor int64, limit int, more ...string) (page pulled) {
 	d.Helper()
-	response := d.send(http.MethodGet, fmt.Sprintf("%s?cursor=%d&limit=%d", entity, cursor, limit), "")
+	query := append([]string{fmt.Sprintf("cursor=%d&limit=%d", cursor, limit)}, more...)
+	response := d.send(http.MethodGet, entity+"?"+strings.Join(query, "&"), "")
 	if err := json.Unmarshal(response.Body.Bytes(), &page); err != nil || response.Code != http.StatusOK {
 		d.Fatalf("pull %s = %d %s", entity, response.Code, response.Body)
 	}

@@ -27,6 +27,10 @@ tasks:
     desc: Apply the migrations
     cmd: go run ./cmd/api migrate
 
+  purge:
+    desc: Run the daily clean-up once
+    cmd: go run ./cmd/api purge
+
   dev:
     desc: Run the API with hot reload
     cmd: go run {{.AIR}}
