@@ -97,6 +97,14 @@ type Session struct {
 	ExpiresAt    time.Time
 }
 
+type SignIn struct {
+	UserID            uuid.UUID
+	Provider          string
+	Subject           string
+	AppleClientID     *string
+	AppleRefreshToken *string
+}
+
 type StatusEvent struct {
 	UserID        uuid.UUID
 	ID            string
@@ -108,11 +116,7 @@ type StatusEvent struct {
 }
 
 type User struct {
-	ID                uuid.UUID
-	CreatedAt         time.Time
-	Provider          string
-	Subject           string
-	AppleClientID     *string
-	AppleRefreshToken *string
-	PurgedBefore      int64
+	ID           uuid.UUID
+	CreatedAt    time.Time
+	PurgedBefore int64
 }

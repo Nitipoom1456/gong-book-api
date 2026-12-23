@@ -12,7 +12,7 @@ import (
 	"github.com/Nitipoom1456/gong-book-api/internal/platform/db/dbtest"
 )
 
-var ownedTables = append([]string{"entitlements", "sessions"}, syncedTables...)
+var ownedTables = append([]string{"entitlements", "sessions", "sign_ins"}, syncedTables...)
 
 var syncedTables = []string{"books", "explore_swipes", "goals", "piles", "status_events"}
 
@@ -34,12 +34,53 @@ func TestMigrationsGoUpDownAndUpAgain(t *testing.T) {
 		if got := tables(t, pool); !slices.Equal(got, want) {
 			t.Fatalf("tables after up = %v, want %v", got, want)
 		}
-		if err := db.MigrateDown(t.Context(), url); err != nil {
+		if err := db.MigrateDown(t.Context(), url, 0); err != nil {
 			t.Fatal(err)
 		}
 		if got := tables(t, pool); len(got) != 0 {
 			t.Fatalf("tables after down = %v, want none", got)
 		}
+	}
+}
+
+func TestSignInsKeepExistingUsers(t *testing.T) {
+	url := dbtest.EmptyURL(t)
+	pool, err := db.Open(t.Context(), url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	dump := func(query string) (rows []string) {
+		t.Helper()
+		if err := pool.QueryRow(t.Context(), query).Scan(&rows); err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+	const (
+		before = "SELECT array_agg(concat_ws(' ', id, provider, subject, apple_client_id, apple_refresh_token) ORDER BY provider) FROM users"
+		after  = "SELECT array_agg(concat_ws(' ', user_id, provider, subject, apple_client_id, apple_refresh_token) ORDER BY provider) FROM sign_ins"
+	)
+
+	if err := db.MigrateUp(t.Context(), url, 5); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), `INSERT INTO users (id, provider, subject, apple_client_id, apple_refresh_token)
+		VALUES (gen_random_uuid(), 'apple', 'ann', 'app', 'token'), (gen_random_uuid(), 'google', 'ann', NULL, NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	want := dump(before)
+	if err := db.MigrateUp(t.Context(), url, 6); err != nil {
+		t.Fatal(err)
+	}
+	if got := dump(after); len(got) != 2 || !slices.Equal(got, want) {
+		t.Errorf("sign-ins = %v, want %v", got, want)
+	}
+	if err := db.MigrateDown(t.Context(), url, 5); err != nil {
+		t.Fatal(err)
+	}
+	if got := dump(before); !slices.Equal(got, want) {
+		t.Errorf("users after down = %v, want %v", got, want)
 	}
 }
 

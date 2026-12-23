@@ -11,7 +11,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Nitipoom1456/gong-book-api/internal/api"
 	"github.com/Nitipoom1456/gong-book-api/internal/platform/db/dbgen"
 )
 
@@ -28,6 +30,7 @@ var (
 )
 
 type Sessions struct {
+	pool    *pgxpool.Pool
 	queries *dbgen.Queries
 	access  *AccessTokens
 	apple   *Apple
@@ -36,56 +39,74 @@ type Sessions struct {
 }
 
 type Session struct {
-	User         dbgen.User
+	User         api.User
 	AccessToken  string
 	RefreshToken string
 }
 
-func NewSessions(db dbgen.DBTX, access *AccessTokens, apple *Apple, google *Google) *Sessions {
-	return &Sessions{dbgen.New(db), access, apple, google, time.Now}
+func NewSessions(pool *pgxpool.Pool, access *AccessTokens, apple *Apple, google *Google) *Sessions {
+	return &Sessions{pool, dbgen.New(pool), access, apple, google, time.Now}
 }
 
 func (s *Sessions) SignInWithApple(ctx context.Context, idToken, code string, nonce *string) (Session, error) {
-	if s.apple == nil {
-		return Session{}, ErrProviderOff
-	}
-	who, err := s.apple.identities.verify(ctx, idToken, nonce)
+	who, err := s.verifyApple(ctx, idToken, code, nonce)
 	if err != nil {
 		return Session{}, err
 	}
-	if code == "" {
-		return Session{}, fmt.Errorf("%w: the authorization code is empty", ErrInvalidToken)
-	}
-	refreshToken, err := s.apple.exchange(ctx, who.audience, code)
-	if errors.Is(err, ErrInvalidToken) {
+	if who, err = s.withAppleToken(ctx, who, code); err != nil {
 		return Session{}, err
 	}
-	if err != nil {
-		return Session{}, errors.Join(ErrProviderUnavailable, err)
-	}
-	return s.start(ctx, dbgen.FindOrCreateUserParams{
-		Provider:          providerApple,
-		Subject:           who.subject,
-		AppleClientID:     &who.audience,
-		AppleRefreshToken: &refreshToken,
-	})
+	return s.start(ctx, who)
 }
 
 func (s *Sessions) SignInWithGoogle(ctx context.Context, idToken string, nonce *string) (Session, error) {
-	if s.google == nil {
-		return Session{}, ErrProviderOff
-	}
-	who, err := s.google.identities.verify(ctx, idToken, nonce)
+	who, err := s.verifyGoogle(ctx, idToken, nonce)
 	if err != nil {
 		return Session{}, err
 	}
-	return s.start(ctx, dbgen.FindOrCreateUserParams{Provider: providerGoogle, Subject: who.subject})
+	return s.start(ctx, who)
 }
 
-func (s *Sessions) start(ctx context.Context, user dbgen.FindOrCreateUserParams) (Session, error) {
+func (s *Sessions) verifyApple(ctx context.Context, idToken, code string, nonce *string) (dbgen.SignIn, error) {
+	if s.apple == nil {
+		return dbgen.SignIn{}, ErrProviderOff
+	}
+	who, err := s.apple.identities.verify(ctx, idToken, nonce)
+	if err != nil {
+		return dbgen.SignIn{}, err
+	}
+	if code == "" {
+		return dbgen.SignIn{}, fmt.Errorf("%w: the authorization code is empty", ErrInvalidToken)
+	}
+	return dbgen.SignIn{Provider: providerApple, Subject: who.subject, AppleClientID: &who.audience}, nil
+}
+
+func (s *Sessions) withAppleToken(ctx context.Context, who dbgen.SignIn, code string) (dbgen.SignIn, error) {
+	refreshToken, err := s.apple.exchange(ctx, *who.AppleClientID, code)
+	if err != nil && !errors.Is(err, ErrInvalidToken) {
+		err = errors.Join(ErrProviderUnavailable, err)
+	}
+	who.AppleRefreshToken = &refreshToken
+	return who, err
+}
+
+func (s *Sessions) verifyGoogle(ctx context.Context, idToken string, nonce *string) (dbgen.SignIn, error) {
+	if s.google == nil {
+		return dbgen.SignIn{}, ErrProviderOff
+	}
+	who, err := s.google.identities.verify(ctx, idToken, nonce)
+	return dbgen.SignIn{Provider: providerGoogle, Subject: who.subject}, err
+}
+
+func (s *Sessions) start(ctx context.Context, who dbgen.SignIn) (Session, error) {
 	now := s.now()
-	user.NewID = uuid.Must(uuid.NewV7())
-	userID, err := s.queries.FindOrCreateUser(ctx, user)
+	userID, err := s.queries.FindOrCreateUser(ctx, dbgen.FindOrCreateUserParams{
+		NewID:             uuid.Must(uuid.NewV7()),
+		Provider:          who.Provider,
+		Subject:           who.Subject,
+		AppleClientID:     who.AppleClientID,
+		AppleRefreshToken: who.AppleRefreshToken,
+	})
 	if err != nil {
 		return Session{}, err
 	}
@@ -136,7 +157,7 @@ func (s *Sessions) SignOut(ctx context.Context, presented string) error {
 }
 
 func (s *Sessions) open(ctx context.Context, userID uuid.UUID, token refreshToken) (Session, error) {
-	user, err := s.queries.GetUser(ctx, userID)
+	signIns, err := s.queries.ListSignIns(ctx, userID)
 	if err != nil {
 		return Session{}, err
 	}
@@ -144,7 +165,7 @@ func (s *Sessions) open(ctx context.Context, userID uuid.UUID, token refreshToke
 	if err != nil {
 		return Session{}, err
 	}
-	return Session{user, access, token.String()}, nil
+	return Session{Describe(userID, signIns), access, token.String()}, nil
 }
 
 type refreshToken struct {

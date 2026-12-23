@@ -115,6 +115,24 @@ func (e PileOrderMode) Valid() bool {
 	}
 }
 
+// Defines values for SignInProvider.
+const (
+	Apple  SignInProvider = "apple"
+	Google SignInProvider = "google"
+)
+
+// Valid indicates whether the value is a known member of the SignInProvider enum.
+func (e SignInProvider) Valid() bool {
+	switch e {
+	case Apple:
+		return true
+	case Google:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StatusStatus.
 const (
 	Ok StatusStatus = "ok"
@@ -145,24 +163,6 @@ func (e SwipeDirection) Valid() bool {
 	case Right:
 		return true
 	case Up:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for UserProvider.
-const (
-	Apple  UserProvider = "apple"
-	Google UserProvider = "google"
-)
-
-// Valid indicates whether the value is a known member of the UserProvider enum.
-func (e UserProvider) Valid() bool {
-	switch e {
-	case Apple:
-		return true
-	case Google:
 		return true
 	default:
 		return false
@@ -407,6 +407,9 @@ type Session struct {
 	User         User   `json:"user"`
 }
 
+// SignInProvider defines model for SignInProvider.
+type SignInProvider string
+
 // Status defines model for Status.
 type Status struct {
 	Status StatusStatus `json:"status"`
@@ -470,12 +473,11 @@ type UploadLink struct {
 
 // User defines model for User.
 type User struct {
-	ID       openapi_types.UUID `json:"id"`
-	Provider UserProvider       `json:"provider"`
-}
+	ID openapi_types.UUID `json:"id"`
 
-// UserProvider defines model for User.Provider.
-type UserProvider string
+	// Providers Every way of signing in to this account, at least one.
+	Providers []SignInProvider `json:"providers"`
+}
 
 // Version defines model for Version.
 type Version struct {
@@ -600,6 +602,12 @@ type SignOutJSONRequestBody SignOutJSONBody
 // RefreshSessionJSONRequestBody defines body for RefreshSession for application/json ContentType.
 type RefreshSessionJSONRequestBody RefreshSessionJSONBody
 
+// LinkAppleJSONRequestBody defines body for LinkApple for application/json ContentType.
+type LinkAppleJSONRequestBody = AppleSignIn
+
+// LinkGoogleJSONRequestBody defines body for LinkGoogle for application/json ContentType.
+type LinkGoogleJSONRequestBody = GoogleSignIn
+
 // PushBooksJSONRequestBody defines body for PushBooks for application/json ContentType.
 type PushBooksJSONRequestBody = PushBooksJSONBody
 
@@ -647,6 +655,12 @@ type ServerInterface interface {
 	// RefreshEntitlements Check with the store now what this account has bought.
 	// (POST /v1/me/entitlements/refresh)
 	RefreshEntitlements(c *gin.Context)
+	// LinkApple Add Sign in with Apple to this account.
+	// (POST /v1/me/sign-ins/apple)
+	LinkApple(c *gin.Context)
+	// LinkGoogle Add Google to this account.
+	// (POST /v1/me/sign-ins/google)
+	LinkGoogle(c *gin.Context)
 	// PullBooks Rows that changed since the cursor, deleted ones included.
 	// (GET /v1/sync/books)
 	PullBooks(c *gin.Context, params PullBooksParams)
@@ -812,6 +826,32 @@ func (siw *ServerInterfaceWrapper) RefreshEntitlements(c *gin.Context) {
 	}
 
 	siw.Handler.RefreshEntitlements(c)
+}
+
+// LinkApple operation middleware
+func (siw *ServerInterfaceWrapper) LinkApple(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.LinkApple(c)
+}
+
+// LinkGoogle operation middleware
+func (siw *ServerInterfaceWrapper) LinkGoogle(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.LinkGoogle(c)
 }
 
 // PullBooks operation middleware
@@ -1183,6 +1223,8 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/v1/auth/logout", wrapper.SignOut)
 	router.DELETE(options.BaseURL+"/v1/me", wrapper.DeleteMe)
 	router.GET(options.BaseURL+"/v1/me", wrapper.GetMe)
+	router.POST(options.BaseURL+"/v1/me/sign-ins/apple", wrapper.LinkApple)
+	router.POST(options.BaseURL+"/v1/me/sign-ins/google", wrapper.LinkGoogle)
 	router.POST(options.BaseURL+"/v1/me/entitlements/refresh", wrapper.RefreshEntitlements)
 	router.GET(options.BaseURL+"/v1/sync/books", wrapper.PullBooks)
 	router.POST(options.BaseURL+"/v1/sync/books", wrapper.PushBooks)
@@ -1205,6 +1247,8 @@ type PushedJSONResponse PushResult
 type SessionJSONResponse Session
 
 type StatusJSONResponse Status
+
+type UserJSONResponse User
 
 type GetHealthRequestObject struct {
 }
@@ -1453,12 +1497,12 @@ type GetMeResponseObject interface {
 	VisitGetMeResponse(w http.ResponseWriter) error
 }
 
-type GetMe200JSONResponse User
+type GetMe200JSONResponse struct{ UserJSONResponse }
 
 func (response GetMe200JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.UserJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -1511,6 +1555,84 @@ type RefreshEntitlementsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response RefreshEntitlementsdefaultApplicationProblemPlusJSONResponse) VisitRefreshEntitlementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LinkAppleRequestObject struct {
+	Body *LinkAppleJSONRequestBody
+}
+
+type LinkAppleResponseObject interface {
+	VisitLinkAppleResponse(w http.ResponseWriter) error
+}
+
+type LinkApple200JSONResponse struct{ UserJSONResponse }
+
+func (response LinkApple200JSONResponse) VisitLinkAppleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UserJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LinkAppledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response LinkAppledefaultApplicationProblemPlusJSONResponse) VisitLinkAppleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LinkGoogleRequestObject struct {
+	Body *LinkGoogleJSONRequestBody
+}
+
+type LinkGoogleResponseObject interface {
+	VisitLinkGoogleResponse(w http.ResponseWriter) error
+}
+
+type LinkGoogle200JSONResponse struct{ UserJSONResponse }
+
+func (response LinkGoogle200JSONResponse) VisitLinkGoogleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UserJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LinkGoogledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response LinkGoogledefaultApplicationProblemPlusJSONResponse) VisitLinkGoogleResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -2040,6 +2162,12 @@ type StrictServerInterface interface {
 	// RefreshEntitlements Check with the store now what this account has bought.
 	// (POST /v1/me/entitlements/refresh)
 	RefreshEntitlements(ctx context.Context, request RefreshEntitlementsRequestObject) (RefreshEntitlementsResponseObject, error)
+	// LinkApple Add Sign in with Apple to this account.
+	// (POST /v1/me/sign-ins/apple)
+	LinkApple(ctx context.Context, request LinkAppleRequestObject) (LinkAppleResponseObject, error)
+	// LinkGoogle Add Google to this account.
+	// (POST /v1/me/sign-ins/google)
+	LinkGoogle(ctx context.Context, request LinkGoogleRequestObject) (LinkGoogleResponseObject, error)
 	// PullBooks Rows that changed since the cursor, deleted ones included.
 	// (GET /v1/sync/books)
 	PullBooks(ctx context.Context, request PullBooksRequestObject) (PullBooksResponseObject, error)
@@ -2422,6 +2550,90 @@ func (sh *strictHandler) RefreshEntitlements(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(RefreshEntitlementsResponseObject); ok {
 		if err := validResponse.VisitRefreshEntitlementsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LinkApple operation middleware
+func (sh *strictHandler) LinkApple(ctx *gin.Context) {
+	var request LinkAppleRequestObject
+
+	var body LinkAppleJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.LinkApple(ctx, request.(LinkAppleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LinkApple")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(LinkAppleResponseObject); ok {
+		if err := validResponse.VisitLinkAppleResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LinkGoogle operation middleware
+func (sh *strictHandler) LinkGoogle(ctx *gin.Context) {
+	var request LinkGoogleRequestObject
+
+	var body LinkGoogleJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.LinkGoogle(ctx, request.(LinkGoogleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LinkGoogle")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(LinkGoogleResponseObject); ok {
+		if err := validResponse.VisitLinkGoogleResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

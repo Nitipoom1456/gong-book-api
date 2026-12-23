@@ -52,7 +52,7 @@ curl localhost:8080/readyz
 3. Create a key with Sign in with Apple. Its ID is `APPLE_KEY_ID` and the content of the `.p8` file is `APPLE_PRIVATE_KEY` (line breaks may be written as `\n`).
 4. `APPLE_TEAM_ID` is at the top right of the account page.
 
-A person who signs in with Apple on one device and Google on another gets two accounts.
+Someone who signs in with Apple on one device and Google on another gets two accounts, unless they first add the second one to their account (`POST /v1/me/sign-ins/apple` or `/google`). When the second one already has an account, the server refuses. The way out is to keep the account with the books or Lifetime, delete the other one, and link from the one that is left.
 
 ## Purchases
 

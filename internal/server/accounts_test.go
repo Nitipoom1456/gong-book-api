@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -270,10 +271,10 @@ func TestSignIn(t *testing.T) {
 	again := c.session(c.appleSignIn(c.provider.token("https://appleid.apple.com", servicesID, "ann", nil), "good-code"))
 	google := c.session(c.googleSignIn(c.provider.google("ann")))
 
-	if first.User.Provider != api.Apple || google.User.Provider != api.Google || first.ExpiresIn != 900 {
+	if !slices.Equal(first.User.Providers, []api.SignInProvider{api.Apple}) || !slices.Equal(google.User.Providers, []api.SignInProvider{api.Google}) || first.ExpiresIn != 900 {
 		t.Errorf("sessions = %+v and %+v", first, google)
 	}
-	if again.User != first.User {
+	if again.User.ID != first.User.ID {
 		t.Errorf("signing in again gave %v, want %v", again.User, first.User)
 	}
 	if google.User.ID == first.User.ID {
@@ -283,11 +284,7 @@ func TestSignIn(t *testing.T) {
 		t.Errorf("redirect_uri must be sent only for the web flow: %v", got)
 	}
 
-	me := c.do(http.MethodGet, "/v1/me", first.AccessToken, nil)
-	var user api.User
-	if err := json.Unmarshal(me.Body.Bytes(), &user); err != nil || me.Code != http.StatusOK || user != first.User {
-		t.Errorf("/v1/me = %d %s", me.Code, me.Body)
-	}
+	c.expectUser(c.do(http.MethodGet, "/v1/me", first.AccessToken, nil), first.User.ID, api.Apple)
 	token, err := base64.RawURLEncoding.DecodeString(first.RefreshToken)
 	if err != nil {
 		t.Fatal(err)
@@ -397,7 +394,7 @@ func TestRefresh(t *testing.T) {
 		if first.RefreshToken == second.RefreshToken || second.RefreshToken == third.RefreshToken {
 			t.Error("a refresh token was not rotated")
 		}
-		if third.User != first.User {
+		if third.User.ID != first.User.ID {
 			t.Errorf("user = %v, want %v", third.User, first.User)
 		}
 		if got := c.do(http.MethodGet, "/v1/me", third.AccessToken, nil).Code; got != http.StatusOK {
@@ -487,7 +484,7 @@ func TestDeleteAccount(t *testing.T) {
 			if got := c.provider.revoked; len(got) != 1 || got[0].Get("token") != "apple-refresh-1" || got[0].Get("client_id") != bundleID {
 				t.Errorf("revoked = %v", got)
 			}
-			for table, column := range map[string]string{"users": "id", "sessions": "user_id", "entitlements": "user_id"} {
+			for table, column := range map[string]string{"users": "id", "sessions": "user_id", "sign_ins": "user_id", "entitlements": "user_id"} {
 				if left := c.count("SELECT count(*) FROM "+table+" WHERE "+column+" = $1", session.User.ID); left != 0 {
 					t.Errorf("%s kept %d rows", table, left)
 				}
