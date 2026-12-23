@@ -95,7 +95,7 @@ func bookParams(userID uuid.UUID, b api.Book) dbgen.PushBooksParams {
 		StartedAt: b.StartedAt, FinishedAt: b.FinishedAt, PastReads: inMilliseconds(b.PastReads), Rating: b.Rating,
 		Note: b.Note, SortOrder: b.SortOrder, HeightMm: b.HeightMm, WidthMm: b.WidthMm, ThicknessMm: b.ThicknessMm,
 		SizeClass: b.SizeClass, SpineColor: b.SpineColor, SpinePhotoKey: b.SpinePhotoKey,
-		UpdatedAt: b.UpdatedAt, DeletedAt: b.DeletedAt,
+		CoverPhotoKey: b.CoverPhotoKey, UpdatedAt: b.UpdatedAt, DeletedAt: b.DeletedAt,
 	}
 }
 
@@ -107,7 +107,7 @@ func bookItem(b dbgen.Book) (api.Book, int64) {
 		StartedAt: b.StartedAt, FinishedAt: b.FinishedAt, PastReads: b.PastReads, Rating: b.Rating,
 		Note: b.Note, SortOrder: b.SortOrder, HeightMm: b.HeightMm, WidthMm: b.WidthMm, ThicknessMm: b.ThicknessMm,
 		SizeClass: b.SizeClass, SpineColor: b.SpineColor, SpinePhotoKey: b.SpinePhotoKey,
-		UpdatedAt: b.UpdatedAt, DeletedAt: b.DeletedAt,
+		CoverPhotoKey: b.CoverPhotoKey, UpdatedAt: b.UpdatedAt, DeletedAt: b.DeletedAt,
 	}, b.ServerVersion
 }
 

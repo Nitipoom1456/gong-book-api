@@ -12,16 +12,18 @@ import (
 	"github.com/Nitipoom1456/gong-book-api/internal/auth"
 	"github.com/Nitipoom1456/gong-book-api/internal/platform/db/dbgen"
 	"github.com/Nitipoom1456/gong-book-api/internal/platform/httpx"
+	"github.com/Nitipoom1456/gong-book-api/internal/uploads"
 )
 
 type Handler struct {
 	queries *dbgen.Queries
 	apple   *auth.Apple
+	photos  *uploads.Storage
 	logger  *slog.Logger
 }
 
-func NewHandler(db dbgen.DBTX, apple *auth.Apple, logger *slog.Logger) Handler {
-	return Handler{dbgen.New(db), apple, logger}
+func NewHandler(db dbgen.DBTX, apple *auth.Apple, photos *uploads.Storage, logger *slog.Logger) Handler {
+	return Handler{dbgen.New(db), apple, photos, logger}
 }
 
 func (h Handler) GetMe(ctx context.Context, _ api.GetMeRequestObject) (api.GetMeResponseObject, error) {
@@ -36,6 +38,11 @@ func (h Handler) DeleteMe(ctx context.Context, _ api.DeleteMeRequestObject) (api
 	user, err := h.user(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if h.photos != nil {
+		if err := h.photos.DeleteFilesOf(ctx, user.ID); err != nil {
+			return nil, err
+		}
 	}
 	if err := h.revokeApple(ctx, user); err != nil {
 		h.logger.ErrorContext(ctx, "apple kept the sign-in of a deleted account", slog.Any("error", err))

@@ -20,12 +20,13 @@ import (
 	"github.com/Nitipoom1456/gong-book-api/internal/platform/httpx"
 	"github.com/Nitipoom1456/gong-book-api/internal/platform/telemetry"
 	"github.com/Nitipoom1456/gong-book-api/internal/sync"
+	"github.com/Nitipoom1456/gong-book-api/internal/uploads"
 )
 
 const (
 	authAttemptEvery = 2 * time.Second
 	authBurst        = 10
-	authBodyLimit    = 64 << 10
+	smallBodyLimit   = 64 << 10
 	syncBodyLimit    = 8 << 20
 	readinessTimeout = 2 * time.Second
 )
@@ -37,6 +38,7 @@ type Dependencies struct {
 	Authenticator auth.Authenticator
 	Sessions      *auth.Sessions
 	Apple         *auth.Apple
+	Photos        *uploads.Storage
 	Version       api.Version
 }
 
@@ -58,8 +60,8 @@ func New(d Dependencies) (*gin.Engine, error) {
 		httpx.LogRequests(d.Logger),
 		httpx.Recover(d.Logger),
 		under(httpx.LimitByIP(authAttemptEvery, authBurst), "/v1/auth/"),
-		under(httpx.LimitBody(authBodyLimit), "/v1/auth/"),
-		under(httpx.NoStore, "/v1/auth/"),
+		under(httpx.LimitBody(smallBodyLimit), "/v1/auth/", "/v1/uploads/"),
+		under(httpx.NoStore, "/v1/auth/", "/v1/uploads/"),
 		except(auth.Require(d.Authenticator, d.Logger), "/v1/auth/"),
 		under(paid, "/v1/sync/", "/v1/uploads/"),
 		under(httpx.LimitBody(syncBodyLimit), "/v1/sync/"),
@@ -68,8 +70,9 @@ func New(d Dependencies) (*gin.Engine, error) {
 	routes := handlers{
 		system{d.Pool, d.Version},
 		auth.NewHandler(d.Sessions, d.Logger),
-		account.NewHandler(d.Pool, d.Apple, d.Logger),
+		account.NewHandler(d.Pool, d.Apple, d.Photos, d.Logger),
 		sync.NewHandler(d.Pool),
+		uploads.NewHandler(d.Photos),
 	}
 	api.RegisterHandlersWithOptions(engine,
 		api.NewStrictHandlerWithOptions(routes, nil, strictOptions(d.Logger)),
@@ -139,6 +142,7 @@ type (
 	authRoutes    = auth.Handler
 	accountRoutes = account.Handler
 	syncRoutes    = sync.Handler
+	uploadRoutes  = uploads.Handler
 )
 
 type handlers struct {
@@ -146,6 +150,7 @@ type handlers struct {
 	authRoutes
 	accountRoutes
 	syncRoutes
+	uploadRoutes
 }
 
 type system struct {

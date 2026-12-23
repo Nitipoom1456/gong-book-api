@@ -38,7 +38,7 @@ var fullRows = map[string]row{
 		"addedAt": monday, "startedAt": monday, "finishedAt": tuesday,
 		"pastReads": []any{row{"startedAt": nil, "finishedAt": monday, "returnedAt": tuesday}},
 		"rating":    5.0, "note": "ร้องไห้ตอนจบ", "sortOrder": 3.0, "heightMm": 210.0, "widthMm": 145.0, "thicknessMm": 42.5,
-		"sizeClass": "a5", "spineColor": 4293309245.0, "spinePhotoKey": "spines/1.jpg",
+		"sizeClass": "a5", "spineColor": 4293309245.0, "spinePhotoKey": "u1/spine.jpg", "coverPhotoKey": "u1/cover.jpg",
 		"updatedAt": tuesday, "deletedAt": nil,
 	},
 	"piles": {

@@ -14,11 +14,13 @@ SELECT coalesce(max(server_version), 0)::bigint FROM (
 INSERT INTO books AS kept (
     user_id, id, pile_id, title, authors, categories, status, isbn, google_books_id, page_count, cover_url,
     price_paid, purchased_at, added_at, started_at, finished_at, past_reads, rating, note, sort_order,
-    height_mm, width_mm, thickness_mm, size_class, spine_color, spine_photo_key, updated_at, deleted_at
+    height_mm, width_mm, thickness_mm, size_class, spine_color, spine_photo_key, cover_photo_key, updated_at,
+    deleted_at
 ) VALUES (
     @user_id, @id, @pile_id, @title, @authors, @categories, @status, @isbn, @google_books_id, @page_count, @cover_url,
     @price_paid, @purchased_at, @added_at, @started_at, @finished_at, @past_reads, @rating, @note, @sort_order,
-    @height_mm, @width_mm, @thickness_mm, @size_class, @spine_color, @spine_photo_key, @updated_at, @deleted_at
+    @height_mm, @width_mm, @thickness_mm, @size_class, @spine_color, @spine_photo_key, @cover_photo_key, @updated_at,
+    @deleted_at
 )
 ON CONFLICT (user_id, id) DO UPDATE SET
     pile_id = excluded.pile_id,
@@ -45,6 +47,7 @@ ON CONFLICT (user_id, id) DO UPDATE SET
     size_class = excluded.size_class,
     spine_color = excluded.spine_color,
     spine_photo_key = excluded.spine_photo_key,
+    cover_photo_key = excluded.cover_photo_key,
     updated_at = excluded.updated_at,
     deleted_at = excluded.deleted_at,
     server_version = nextval('server_version_seq')

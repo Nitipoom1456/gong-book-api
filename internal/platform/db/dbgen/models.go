@@ -42,6 +42,7 @@ type Book struct {
 	UpdatedAt     time.Time
 	DeletedAt     *time.Time
 	ServerVersion int64
+	CoverPhotoKey *string
 }
 
 type Entitlement struct {

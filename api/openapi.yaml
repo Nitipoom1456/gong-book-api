@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Gong Book API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     The contract between the Gong Book app and its server.
 
@@ -21,6 +21,7 @@ tags:
   - name: auth
   - name: account
   - name: sync
+  - name: uploads
 paths:
   /healthz:
     get:
@@ -318,6 +319,55 @@ paths:
                 $ref: "#/components/schemas/ExploreSwipePage"
         default:
           $ref: "#/components/responses/Problem"
+  /v1/uploads/covers:
+    post:
+      operationId: createUpload
+      tags: [uploads]
+      summary: Get a link to upload one photo, a book's cover or its spine.
+      description: |
+        `PUT` the file to `url` before `expiresAt`, with the same `Content-Type`, exactly `size` bytes and no bearer
+        token. The storage refuses anything else. Then push the book with `key` as its `coverPhotoKey` or
+        `spinePhotoKey`. A new photo always gets a new key.
+
+        Answers 413 above 500 KB, 415 for any other type, and 503 when the server has no storage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Photo"
+      responses:
+        "200":
+          description: Where to upload the photo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadLink"
+        default:
+          $ref: "#/components/responses/Problem"
+    get:
+      operationId: getUpload
+      tags: [uploads]
+      summary: Get a link to download one of this account's photos.
+      description: |
+        `GET` the file from `url` before `expiresAt`, without a bearer token. The storage answers 404 when the photo
+        was never uploaded.
+      parameters:
+        - name: key
+          in: query
+          required: true
+          description: The `coverPhotoKey` or `spinePhotoKey` of a book.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Where to download the photo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DownloadLink"
+        default:
+          $ref: "#/components/responses/Problem"
 components:
   securitySchemes:
     bearerAuth:
@@ -581,6 +631,7 @@ components:
             - googleBooksId
             - pageCount
             - coverUrl
+            - coverPhotoKey
             - pricePaid
             - purchasedAt
             - addedAt
@@ -622,6 +673,9 @@ components:
               format: int32
             coverUrl:
               type: [string, "null"]
+            coverPhotoKey:
+              type: [string, "null"]
+              description: The `key` of an uploaded photo of the cover. It is shown instead of `coverUrl`.
             pricePaid:
               type: [number, "null"]
               format: double
@@ -673,6 +727,7 @@ components:
               description: ARGB in 32 bits.
             spinePhotoKey:
               type: [string, "null"]
+              description: The `key` of an uploaded photo of the spine.
     BookRead:
       type: object
       required: [startedAt, finishedAt, returnedAt]
@@ -748,6 +803,39 @@ components:
         toStatus:
           $ref: "#/components/schemas/BookStatus"
         occurredAt:
+          $ref: "#/components/schemas/Timestamp"
+    PhotoType:
+      type: string
+      enum: [image/jpeg, image/webp]
+    Photo:
+      type: object
+      required: [contentType, size]
+      properties:
+        contentType:
+          $ref: "#/components/schemas/PhotoType"
+        size:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 500000
+          description: The length of the file in bytes.
+    UploadLink:
+      type: object
+      required: [key, url, expiresAt]
+      properties:
+        key:
+          type: string
+        url:
+          type: string
+        expiresAt:
+          $ref: "#/components/schemas/Timestamp"
+    DownloadLink:
+      type: object
+      required: [url, expiresAt]
+      properties:
+        url:
+          type: string
+        expiresAt:
           $ref: "#/components/schemas/Timestamp"
     SwipeDirection:
       type: string

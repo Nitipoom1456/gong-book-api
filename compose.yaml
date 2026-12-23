@@ -22,6 +22,7 @@ services:
     environment:
       MINIO_ROOT_USER: gong
       MINIO_ROOT_PASSWORD: gong-local
+      MC_HOST_gong: http://gong:gong-local@localhost:9000
     ports:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"

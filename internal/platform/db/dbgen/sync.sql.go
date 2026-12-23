@@ -40,7 +40,7 @@ func (q *Queries) LockUser(ctx context.Context, userID uuid.UUID) (uuid.UUID, er
 }
 
 const pullBooks = `-- name: PullBooks :many
-SELECT user_id, id, pile_id, title, authors, categories, status, isbn, google_books_id, page_count, cover_url, price_paid, purchased_at, added_at, started_at, finished_at, past_reads, rating, note, sort_order, height_mm, width_mm, thickness_mm, size_class, spine_color, spine_photo_key, updated_at, deleted_at, server_version FROM books
+SELECT user_id, id, pile_id, title, authors, categories, status, isbn, google_books_id, page_count, cover_url, price_paid, purchased_at, added_at, started_at, finished_at, past_reads, rating, note, sort_order, height_mm, width_mm, thickness_mm, size_class, spine_color, spine_photo_key, updated_at, deleted_at, server_version, cover_photo_key FROM books
 WHERE user_id = $1 AND server_version > $2
 ORDER BY server_version LIMIT $3
 `
@@ -90,6 +90,7 @@ func (q *Queries) PullBooks(ctx context.Context, arg PullBooksParams) ([]Book, e
 			&i.UpdatedAt,
 			&i.DeletedAt,
 			&i.ServerVersion,
+			&i.CoverPhotoKey,
 		); err != nil {
 			return nil, err
 		}

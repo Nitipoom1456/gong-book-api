@@ -9,7 +9,7 @@ Go, Gin, Postgres 17. The contract comes first: [`api/openapi.yaml`](api/openapi
 You need Go, Docker and [Task](https://taskfile.dev/installation/).
 
 ```sh
-task up    # Postgres on 5433, MinIO on 9000 (console on 9001), then the migrations
+task up    # Postgres on 5433, MinIO on 9000 (console on 9001), its bucket, then the migrations
 task dev   # the API on 8080, rebuilt on every save
 curl localhost:8080/readyz
 ```
@@ -34,6 +34,7 @@ curl localhost:8080/readyz
 | `ANDROID_PACKAGE` | `com.filloft.gongbook` | Where Apple's web sign-in returns to on Android |
 | `APP_ENV` | `production` | `development`, `staging` or `production` |
 | `PORT` | `8080` | |
+| `STORAGE_*` | none | Where photos go: see below. Without it, uploads answer 503 |
 | `DEV_TOKEN` | none | Turns on `/dev` outside production |
 | `TRUSTED_PROXIES` | none | Comma-separated addresses whose `X-Forwarded-For` is believed. Behind a load balancer the rate limit needs it, or every caller shares one address |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | none | Turns on tracing, sent as OTLP over HTTP. The other standard `OTEL_*` variables work too |
@@ -69,6 +70,25 @@ The app keeps its own database and this server keeps a copy. Each of books, pile
 
 When two devices edit the same row, the later `updatedAt` wins, by the clock of the device. The loser's push still answers 200, and its next pull brings the row that won. Rows may arrive before the rows they point to.
 
+## Photos
+
+Photos that people take of a cover or a spine go straight from the phone to object storage, any that speaks the S3 API. Covers from Google Books are never uploaded.
+
+1. `POST /v1/uploads/covers` with the type and the size answers a key and a link that works for five minutes. JPEG and WebP only, 500 KB at most.
+2. The app sends the file to the link with `PUT`. The type and the size are part of the signature, so the storage refuses any other file.
+3. The app pushes the book with the key as its `coverPhotoKey` or `spinePhotoKey`.
+
+Another device asks `GET /v1/uploads/covers?key=` for a link to read the photo. Keep the bucket private: these links are the only way in. Files are named `<userId>/<random>.jpg`, and deleting an account deletes its folder first.
+
+| Variable | |
+| --- | --- |
+| `STORAGE_ENDPOINT` | With its scheme, such as `https://<account>.r2.cloudflarestorage.com`. Phones use this address too |
+| `STORAGE_BUCKET` | Must exist already |
+| `STORAGE_REGION` | `us-east-1` unless the storage says otherwise |
+| `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` | A key that can read, write, list and delete in that bucket |
+
+Before using a new storage provider, check that it refuses a file larger than the one announced.
+
 ## Deploy
 
 The image has two commands: no argument serves the API, and `migrate` applies the migrations and exits. Run `migrate` before each new version starts.
@@ -93,9 +113,10 @@ internal/
   entitlements/        who has paid
   sync/                push and pull for the five synced tables
   server/              puts the routes and guards together
+  uploads/             links to upload and read photos, and deleting them
   platform/            config, database, HTTP helpers, logging, tracing
 migrations/            goose
 queries/               sqlc
 ```
 
-`uploads`, `config` and `devices` join `internal/` with the cards that need them.
+`config` and `devices` join `internal/` with the cards that need them.

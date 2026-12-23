@@ -36,6 +36,7 @@ type Config struct {
 	GoogleClientIDs []string `env:"GOOGLE_CLIENT_IDS"`
 	Apple           Apple    `envPrefix:"APPLE_"`
 	AndroidPackage  string   `env:"ANDROID_PACKAGE" envDefault:"com.filloft.gongbook"`
+	Storage         Storage  `envPrefix:"STORAGE_"`
 }
 
 type Apple struct {
@@ -45,6 +46,14 @@ type Apple struct {
 	TeamID      string `env:"TEAM_ID"`
 	KeyID       string `env:"KEY_ID"`
 	PrivateKey  string `env:"PRIVATE_KEY"`
+}
+
+type Storage struct {
+	Endpoint  string `env:"ENDPOINT"`
+	Bucket    string `env:"BUCKET"`
+	Region    string `env:"REGION" envDefault:"us-east-1"`
+	AccessKey string `env:"ACCESS_KEY"`
+	SecretKey string `env:"SECRET_KEY"`
 }
 
 func Load() (Config, error) {
