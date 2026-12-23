@@ -13,9 +13,10 @@ tasks:
     cmd: task --list
 
   up:
-    desc: Start Postgres and MinIO, then migrate
+    desc: Start Postgres and MinIO, create the bucket, then migrate
     cmds:
       - docker compose up -d --wait
+      - docker compose exec -T minio mc mb --ignore-existing gong/photos
       - task: migrate
 
   down:

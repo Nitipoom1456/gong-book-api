@@ -23,8 +23,15 @@ The server for the Gong Book app. Tickets are in the Linear project **Gong Book*
 
 - A user is a provider and its `sub`. Never match on email, and never store one: Apple may hide it.
 - A session is one row per device holding hashes of its current and previous refresh token. The previous one still works until the current one is used, because a phone can lose the answer. Any other token for that session ends it.
-- Deleting an account deletes the `users` row, and every table with a `user_id` follows through `ON DELETE CASCADE`. Add a new one to `ownedTables` in `migrate_test.go`. Files in object storage do not follow: the card that stores them deletes them in `internal/account`.
+- Deleting an account deletes the `users` row, and every table with a `user_id` follows through `ON DELETE CASCADE`. Add a new one to `ownedTables` in `migrate_test.go`. Files in object storage do not follow: `internal/account` deletes the user's folder before the row, and keeps the account when that fails, so it can be tried again.
 - Tests never call Apple or Google. `accounts_test.go` has a stand-in for both.
+
+## Photos
+
+- The API never touches a photo. It signs links, and the storage enforces the type and the size because both are in the signature.
+- A key is `<userId>/<random>.<type>`. A new photo gets a new key, or other devices would keep the old one.
+- `coverPhotoKey` and `spinePhotoKey` are whatever the app pushed. Check that a key is in the caller's folder before signing a link for it.
+- A replaced photo, or the photo of a deleted book, stays in the storage until the purge job (YEY-76) removes it.
 
 ## Data
 

@@ -61,6 +61,24 @@ func (e GoalTargetKind) Valid() bool {
 	}
 }
 
+// Defines values for PhotoType.
+const (
+	ImageJpeg PhotoType = "image/jpeg"
+	ImageWebp PhotoType = "image/webp"
+)
+
+// Valid indicates whether the value is a known member of the PhotoType enum.
+func (e PhotoType) Valid() bool {
+	switch e {
+	case ImageJpeg:
+		return true
+	case ImageWebp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PileKind.
 const (
 	PileKindDong PileKind = "dong"
@@ -166,9 +184,12 @@ type Book struct {
 	// AddedAt RFC 3339, UTC, millisecond precision.
 	//
 	// Examples: 2026-12-22T09:30:00.123Z
-	AddedAt       Timestamp  `json:"addedAt"`
-	Authors       []string   `json:"authors"`
-	Categories    []string   `json:"categories"`
+	AddedAt    Timestamp `json:"addedAt"`
+	Authors    []string  `json:"authors"`
+	Categories []string  `json:"categories"`
+
+	// CoverPhotoKey The `key` of an uploaded photo of the cover. It is shown instead of `coverUrl`.
+	CoverPhotoKey *string    `json:"coverPhotoKey"`
 	CoverURL      *string    `json:"coverUrl"`
 	DeletedAt     *Timestamp `json:"deletedAt"`
 	FinishedAt    *Timestamp `json:"finishedAt"`
@@ -199,7 +220,9 @@ type Book struct {
 	SortOrder *int32  `json:"sortOrder"`
 
 	// SpineColor ARGB in 32 bits.
-	SpineColor    *int64     `json:"spineColor"`
+	SpineColor *int64 `json:"spineColor"`
+
+	// SpinePhotoKey The `key` of an uploaded photo of the spine.
 	SpinePhotoKey *string    `json:"spinePhotoKey"`
 	StartedAt     *Timestamp `json:"startedAt"`
 	Status        BookStatus `json:"status"`
@@ -232,6 +255,15 @@ type BookRead struct {
 
 // BookStatus defines model for BookStatus.
 type BookStatus string
+
+// DownloadLink defines model for DownloadLink.
+type DownloadLink struct {
+	// ExpiresAt RFC 3339, UTC, millisecond precision.
+	//
+	// Examples: 2026-12-22T09:30:00.123Z
+	ExpiresAt Timestamp `json:"expiresAt"`
+	URL       string    `json:"url"`
+}
 
 // ExploreSwipe defines model for ExploreSwipe.
 type ExploreSwipe struct {
@@ -295,6 +327,17 @@ type GoogleSignIn struct {
 	// Nonce The random text whose SHA-256, in lowercase hex, was given to Google as the nonce.
 	Nonce *string `json:"nonce"`
 }
+
+// Photo defines model for Photo.
+type Photo struct {
+	ContentType PhotoType `json:"contentType"`
+
+	// Size The length of the file in bytes.
+	Size int64 `json:"size"`
+}
+
+// PhotoType defines model for PhotoType.
+type PhotoType string
 
 // Pile defines model for Pile.
 type Pile struct {
@@ -410,6 +453,16 @@ type SyncFields struct {
 // Examples: 2026-12-22T09:30:00.123Z
 type Timestamp = time.Time
 
+// UploadLink defines model for UploadLink.
+type UploadLink struct {
+	// ExpiresAt RFC 3339, UTC, millisecond precision.
+	//
+	// Examples: 2026-12-22T09:30:00.123Z
+	ExpiresAt Timestamp `json:"expiresAt"`
+	Key       string    `json:"key"`
+	URL       string    `json:"url"`
+}
+
 // User defines model for User.
 type User struct {
 	ID       openapi_types.UUID `json:"id"`
@@ -501,6 +554,12 @@ type PullStatusEventsParams struct {
 // PushStatusEventsJSONBody defines body for PushStatusEvents for application/json ContentType.
 type PushStatusEventsJSONBody = []StatusEvent
 
+// GetUploadParams defines parameters for GetUpload.
+type GetUploadParams struct {
+	// Key The `coverPhotoKey` or `spinePhotoKey` of a book.
+	Key string `form:"key" json:"key"`
+}
+
 // SignInWithAppleJSONRequestBody defines body for SignInWithApple for application/json ContentType.
 type SignInWithAppleJSONRequestBody = AppleSignIn
 
@@ -527,6 +586,9 @@ type PushPilesJSONRequestBody = PushPilesJSONBody
 
 // PushStatusEventsJSONRequestBody defines body for PushStatusEvents for application/json ContentType.
 type PushStatusEventsJSONRequestBody = PushStatusEventsJSONBody
+
+// CreateUploadJSONRequestBody defines body for CreateUpload for application/json ContentType.
+type CreateUploadJSONRequestBody = Photo
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -584,6 +646,12 @@ type ServerInterface interface {
 	// PushStatusEvents Status changes that happened on this device. They are never edited, and an id the server already has is ignored.
 	// (POST /v1/sync/status-events)
 	PushStatusEvents(c *gin.Context)
+	// GetUpload Get a link to download one of this account's photos.
+	// (GET /v1/uploads/covers)
+	GetUpload(c *gin.Context, params GetUploadParams)
+	// CreateUpload Get a link to upload one photo, a book's cover or its spine.
+	// (POST /v1/uploads/covers)
+	CreateUpload(c *gin.Context)
 	// GetVersion The build that is running.
 	// (GET /version)
 	GetVersion(c *gin.Context)
@@ -942,6 +1010,46 @@ func (siw *ServerInterfaceWrapper) PushStatusEvents(c *gin.Context) {
 	siw.Handler.PushStatusEvents(c)
 }
 
+// GetUpload operation middleware
+func (siw *ServerInterfaceWrapper) GetUpload(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetUploadParams
+
+	// ------------- Required query parameter "key" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "key", c.Request.URL.Query(), &params.Key, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter key: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetUpload(c, params)
+}
+
+// CreateUpload operation middleware
+func (siw *ServerInterfaceWrapper) CreateUpload(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CreateUpload(c)
+}
+
 // GetVersion operation middleware
 func (siw *ServerInterfaceWrapper) GetVersion(c *gin.Context) {
 
@@ -1001,6 +1109,8 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/v1/sync/status-events", wrapper.PushStatusEvents)
 	router.GET(options.BaseURL+"/v1/sync/explore-swipes", wrapper.PullExploreSwipes)
 	router.POST(options.BaseURL+"/v1/sync/explore-swipes", wrapper.PushExploreSwipes)
+	router.GET(options.BaseURL+"/v1/uploads/covers", wrapper.GetUpload)
+	router.POST(options.BaseURL+"/v1/uploads/covers", wrapper.CreateUpload)
 }
 
 type ProblemApplicationProblemPlusJSONResponse Problem
@@ -1679,6 +1789,84 @@ func (response PushStatusEventsdefaultApplicationProblemPlusJSONResponse) VisitP
 	return err
 }
 
+type GetUploadRequestObject struct {
+	Params GetUploadParams
+}
+
+type GetUploadResponseObject interface {
+	VisitGetUploadResponse(w http.ResponseWriter) error
+}
+
+type GetUpload200JSONResponse DownloadLink
+
+func (response GetUpload200JSONResponse) VisitGetUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUploaddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetUploaddefaultApplicationProblemPlusJSONResponse) VisitGetUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateUploadRequestObject struct {
+	Body *CreateUploadJSONRequestBody
+}
+
+type CreateUploadResponseObject interface {
+	VisitCreateUploadResponse(w http.ResponseWriter) error
+}
+
+type CreateUpload200JSONResponse UploadLink
+
+func (response CreateUpload200JSONResponse) VisitCreateUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateUploaddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateUploaddefaultApplicationProblemPlusJSONResponse) VisitCreateUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetVersionRequestObject struct {
 }
 
@@ -1756,6 +1944,12 @@ type StrictServerInterface interface {
 	// PushStatusEvents Status changes that happened on this device. They are never edited, and an id the server already has is ignored.
 	// (POST /v1/sync/status-events)
 	PushStatusEvents(ctx context.Context, request PushStatusEventsRequestObject) (PushStatusEventsResponseObject, error)
+	// GetUpload Get a link to download one of this account's photos.
+	// (GET /v1/uploads/covers)
+	GetUpload(ctx context.Context, request GetUploadRequestObject) (GetUploadResponseObject, error)
+	// CreateUpload Get a link to upload one photo, a book's cover or its spine.
+	// (POST /v1/uploads/covers)
+	CreateUpload(ctx context.Context, request CreateUploadRequestObject) (CreateUploadResponseObject, error)
 	// GetVersion The build that is running.
 	// (GET /version)
 	GetVersion(ctx context.Context, request GetVersionRequestObject) (GetVersionResponseObject, error)
@@ -2418,6 +2612,74 @@ func (sh *strictHandler) PushStatusEvents(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(PushStatusEventsResponseObject); ok {
 		if err := validResponse.VisitPushStatusEventsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetUpload operation middleware
+func (sh *strictHandler) GetUpload(ctx *gin.Context, params GetUploadParams) {
+	var request GetUploadRequestObject
+
+	request.Params = params
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.GetUpload(ctx, request.(GetUploadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUpload")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetUploadResponseObject); ok {
+		if err := validResponse.VisitGetUploadResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateUpload operation middleware
+func (sh *strictHandler) CreateUpload(ctx *gin.Context) {
+	var request CreateUploadRequestObject
+
+	var body CreateUploadJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.CreateUpload(ctx, request.(CreateUploadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateUpload")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(CreateUploadResponseObject); ok {
+		if err := validResponse.VisitCreateUploadResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

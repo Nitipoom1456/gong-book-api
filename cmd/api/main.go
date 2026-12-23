@@ -22,6 +22,7 @@ import (
 	"github.com/Nitipoom1456/gong-book-api/internal/platform/log"
 	"github.com/Nitipoom1456/gong-book-api/internal/platform/telemetry"
 	"github.com/Nitipoom1456/gong-book-api/internal/server"
+	"github.com/Nitipoom1456/gong-book-api/internal/uploads"
 )
 
 var (
@@ -75,6 +76,10 @@ func serve(ctx context.Context, logger *slog.Logger, settings config.Config) (er
 	if err != nil {
 		return err
 	}
+	photos, err := uploads.NewStorage(settings.Storage)
+	if err != nil {
+		return err
+	}
 	google := auth.NewGoogle(settings.GoogleClientIDs, auth.LiveProviders)
 
 	gin.SetMode(gin.ReleaseMode)
@@ -85,6 +90,7 @@ func serve(ctx context.Context, logger *slog.Logger, settings config.Config) (er
 		Authenticator: accessTokens,
 		Sessions:      auth.NewSessions(pool, accessTokens, apple, google),
 		Apple:         apple,
+		Photos:        photos,
 		Version:       api.Version{Version: version, Commit: commit},
 	})
 	if err != nil {
@@ -107,6 +113,7 @@ func serve(ctx context.Context, logger *slog.Logger, settings config.Config) (er
 		slog.Bool("devRoutes", settings.DevRoutes()),
 		slog.Bool("signInWithApple", apple != nil),
 		slog.Bool("signInWithGoogle", google != nil),
+		slog.Bool("photoUploads", photos != nil),
 	)
 
 	select {

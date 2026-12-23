@@ -24,11 +24,13 @@ const pushBooks = `-- name: PushBooks :batchexec
 INSERT INTO books AS kept (
     user_id, id, pile_id, title, authors, categories, status, isbn, google_books_id, page_count, cover_url,
     price_paid, purchased_at, added_at, started_at, finished_at, past_reads, rating, note, sort_order,
-    height_mm, width_mm, thickness_mm, size_class, spine_color, spine_photo_key, updated_at, deleted_at
+    height_mm, width_mm, thickness_mm, size_class, spine_color, spine_photo_key, cover_photo_key, updated_at,
+    deleted_at
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
     $12, $13, $14, $15, $16, $17, $18, $19, $20,
-    $21, $22, $23, $24, $25, $26, $27, $28
+    $21, $22, $23, $24, $25, $26, $27, $28,
+    $29
 )
 ON CONFLICT (user_id, id) DO UPDATE SET
     pile_id = excluded.pile_id,
@@ -55,6 +57,7 @@ ON CONFLICT (user_id, id) DO UPDATE SET
     size_class = excluded.size_class,
     spine_color = excluded.spine_color,
     spine_photo_key = excluded.spine_photo_key,
+    cover_photo_key = excluded.cover_photo_key,
     updated_at = excluded.updated_at,
     deleted_at = excluded.deleted_at,
     server_version = nextval('server_version_seq')
@@ -94,6 +97,7 @@ type PushBooksParams struct {
 	SizeClass     *string
 	SpineColor    *int64
 	SpinePhotoKey *string
+	CoverPhotoKey *string
 	UpdatedAt     time.Time
 	DeletedAt     *time.Time
 }
@@ -128,6 +132,7 @@ func (q *Queries) PushBooks(ctx context.Context, arg []PushBooksParams) *PushBoo
 			a.SizeClass,
 			a.SpineColor,
 			a.SpinePhotoKey,
+			a.CoverPhotoKey,
 			a.UpdatedAt,
 			a.DeletedAt,
 		}
